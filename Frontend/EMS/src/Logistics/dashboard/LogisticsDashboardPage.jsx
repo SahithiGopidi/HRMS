@@ -13,6 +13,7 @@ import { toastError, toastSuccess } from "../../components/common/Toast/toastSer
 import LogisticsShell from "../components/LogisticsShell";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
 import LogisticsModal from "../components/LogisticsModal";
+import { LogisticsInput } from "../components/LogisticsFormControls";
 import useLogisticsPermissions from "../hooks/useLogisticsPermissions";
 import logisticsDashboardService from "../services/logisticsDashboardService";
 import { downloadReportBlob } from "../logisticsReportExports";
@@ -192,8 +193,8 @@ function ExportDialog({ onClose, onExport, busy }) {
         <>
           <header className="logistics-modal-header"><h2 id="ld-export-title" className="logistics-card-title">Dashboard export</h2><button className="logistics-btn logistics-btn-sm" type="button" onClick={requestClose} disabled={busy}>Close</button></header>
           <form onSubmit={(event) => submit(event, "export")}>
-            <div className="logistics-modal-body"><p className="ld-muted">Swagger documents the export route and query fields, but does not enumerate valid reportType or Format values. Enter values documented for your backend; the dashboard will send them unchanged. Leave Format blank to use the API default.</p><label className="ld-field"><span>Report type</span><input className="logistics-input" value={reportType} onChange={(event) => setReportType(event.target.value)} required /></label><label className="ld-field"><span>Format (optional)</span><input className="logistics-input" value={format} onChange={(event) => setFormat(event.target.value)} /></label>{error && <div className="ld-error" role="alert">{error}</div>}</div>
-            <footer className="logistics-modal-footer"><button className="logistics-btn" type="button" onClick={onClose} disabled={busy}>Cancel</button><button className="logistics-btn" type="submit" disabled={busy}>{busy ? "Exporting…" : "Export"}</button><button className="logistics-btn logistics-btn-primary" type="button" disabled={busy || !reportType.trim()} onClick={(event) => submit(event, "download")}>{busy ? "Downloading…" : "Download"}</button></footer>
+            <div className="logistics-modal-body"><p className="ld-muted">Swagger documents the export route and query fields, but does not enumerate valid reportType or Format values. Enter values documented for your backend; the dashboard will send them unchanged. Leave Format blank to use the API default.</p><LogisticsInput label="Report type" value={reportType} onChange={(event) => setReportType(event.target.value)} required /><LogisticsInput label="Format (optional)" value={format} onChange={(event) => setFormat(event.target.value)} />{error && <div className="ld-error" role="alert">{error}</div>}</div>
+            <footer className="logistics-modal-footer"><button className="logistics-btn" type="button" onClick={requestClose} disabled={busy}>Cancel</button><button className="logistics-btn" type="submit" disabled={busy}>{busy ? "Exporting…" : "Export"}</button><button className="logistics-btn logistics-btn-primary" type="button" disabled={busy || !reportType.trim()} onClick={(event) => submit(event, "download")}>{busy ? "Downloading…" : "Download"}</button></footer>
           </form>
         </>
       )}

@@ -5,7 +5,7 @@ import { toastError, toastSuccess } from "../../components/common/Toast/toastSer
 import ConfirmActionModal from "../components/ConfirmActionModal";
 import LogisticsModal from "../components/LogisticsModal";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
-import LogisticsFieldError from "../components/LogisticsFieldError";
+import { LogisticsInput, LogisticsSelect } from "../components/LogisticsFormControls";
 import logisticsMastersService from "../services/logisticsMastersService";
 import { validateTaxChargeForm } from "../utils/logisticsValidation";
 import { getLogisticsErrorMessage } from "../services/logisticsHttp";
@@ -134,29 +134,33 @@ function TaxChargesTab({ items, perms, onReload }) {
             </div>
             <div className="logistics-modal-body">
               <div className="logistics-grid-2">
-                <div className="logistics-field"><label>Code *</label><input required maxLength={64} className="logistics-input" aria-invalid={Boolean(errors.code)} value={form.code} onChange={(e) => updateField("code", e.target.value)} /><LogisticsFieldError message={errors.code} /></div>
-                <div className="logistics-field"><label>Name *</label><input required maxLength={150} className="logistics-input" aria-invalid={Boolean(errors.name)} value={form.name} onChange={(e) => updateField("name", e.target.value)} /><LogisticsFieldError message={errors.name} /></div>
-                <div className="logistics-field">
-                  <label>Charge Type</label>
-                  <select className="logistics-select" value={form.chargeType} onChange={(e) => updateField("chargeType", e.target.value)}>
-                    <option value="TAX">TAX</option>
-                    <option value="SURCHARGE">SURCHARGE</option>
-                    <option value="FUEL_SURCHARGE">FUEL_SURCHARGE</option>
-                    <option value="TOLL">TOLL</option>
-                    <option value="DETENTION">DETENTION</option>
-                    <option value="HANDLING">HANDLING</option>
-                    <option value="DISCOUNT">DISCOUNT</option>
-                  </select>
-                </div>
-                <div className="logistics-field">
-                  <label>Calculation Mode</label>
-                  <select className="logistics-select" aria-invalid={Boolean(errors.calculationMode)} value={form.calculationMode} onChange={(e) => updateField("calculationMode", e.target.value)}>
-                    <option value="PERCENTAGE">PERCENTAGE</option>
-                    <option value="FIXED">FIXED</option>
-                  </select>
-                  <LogisticsFieldError message={errors.calculationMode} />
-                </div>
-                <div className="logistics-field"><label>Rate Value *</label><input required type="number" min={0} max={form.calculationMode === "PERCENTAGE" ? 100 : undefined} step="0.01" className="logistics-input" aria-invalid={Boolean(errors.rateValue)} value={form.rateValue} onChange={(e) => updateField("rateValue", e.target.value)} /><LogisticsFieldError message={errors.rateValue} /></div>
+                <LogisticsInput label="Code" required maxLength={64} error={errors.code} value={form.code} onChange={(e) => updateField("code", e.target.value)} />
+                <LogisticsInput label="Name" required maxLength={150} error={errors.name} value={form.name} onChange={(e) => updateField("name", e.target.value)} />
+                <LogisticsSelect
+                  label="Charge Type"
+                  value={form.chargeType}
+                  onChange={(e) => updateField("chargeType", e.target.value)}
+                  options={[
+                    { value: "TAX", label: "TAX" },
+                    { value: "SURCHARGE", label: "SURCHARGE" },
+                    { value: "FUEL_SURCHARGE", label: "FUEL_SURCHARGE" },
+                    { value: "TOLL", label: "TOLL" },
+                    { value: "DETENTION", label: "DETENTION" },
+                    { value: "HANDLING", label: "HANDLING" },
+                    { value: "DISCOUNT", label: "DISCOUNT" },
+                  ]}
+                />
+                <LogisticsSelect
+                  label="Calculation Mode"
+                  error={errors.calculationMode}
+                  value={form.calculationMode}
+                  onChange={(e) => updateField("calculationMode", e.target.value)}
+                  options={[
+                    { value: "PERCENTAGE", label: "PERCENTAGE" },
+                    { value: "FIXED", label: "FIXED" },
+                  ]}
+                />
+                <LogisticsInput label="Rate Value" required type="number" min={0} max={form.calculationMode === "PERCENTAGE" ? 100 : undefined} step="0.01" error={errors.rateValue} value={form.rateValue} onChange={(e) => updateField("rateValue", e.target.value)} />
                 <div className="logistics-field" style={{ justifyContent: "flex-end" }}><label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isActive)} onChange={(e) => updateField("isActive", e.target.checked)} /> Active</label></div>
                 <div className="logistics-field" style={{ justifyContent: "flex-end" }}>
                   <label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isDefault)} onChange={(e) => updateField("isDefault", e.target.checked)} /> Apply by default on quotes</label>
@@ -164,7 +168,7 @@ function TaxChargesTab({ items, perms, onReload }) {
               </div>
             </div>
             <div className="logistics-modal-footer">
-              <button type="button" className="logistics-btn" onClick={() => setModalOpen(false)} disabled={saving}>Cancel</button>
+              <button type="button" className="logistics-btn" onClick={requestClose} disabled={saving}>Cancel</button>
               <button type="submit" className="logistics-btn logistics-btn-primary" disabled={saving}>{saving ? "Saving..." : "Save"}</button>
             </div>
           </form>

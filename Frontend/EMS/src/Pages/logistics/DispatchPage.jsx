@@ -30,6 +30,11 @@ import {
   logisticsToast,
 } from "../../Logistics/components/shared";
 import { getLogisticsErrorMessage } from "../../Logistics/services/logisticsHttp";
+import {
+  LogisticsInput,
+  LogisticsSelect,
+  LogisticsTextarea,
+} from "../../Logistics/components/LogisticsFormControls";
 import useLogisticsPermissions from "../../Logistics/hooks/useLogisticsPermissions";
 import dispatchService from "../../services/logistics/dispatchService";
 import documentsService, { triggerPdfDownload } from "../../services/logistics/documentsService";
@@ -912,12 +917,12 @@ function DispatchPageView() {
         title="Assign Vehicle & Driver"
         subtitle="Select fleet unit, verify commercial licence eligibility, and review planned stops."
         onClose={() => setAssignDrawerOpen(false)}
-        footer={
+        footer={({ requestClose }) => (
           <>
             <button
               type="button"
               className="log-btn"
-              onClick={() => setAssignDrawerOpen(false)}
+              onClick={requestClose}
               disabled={savingAssign}
             >
               Cancel
@@ -931,61 +936,49 @@ function DispatchPageView() {
               {savingAssign ? "Assigning..." : "Confirm Assignment"}
             </button>
           </>
-        }
+        )}
       >
         <form id="dispatch-assign-form" onSubmit={handleConfirmAssign} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-          <label className="log-field">
-            <span className="log-field-label">Trip / Load</span>
-            <select
-              className="log-select"
-              value={assignTripId}
-              onChange={(e) => {
-                const nextTrip = trips.find((t) => String(t.id) === e.target.value);
-                setAssignTripId(e.target.value);
-                if (nextTrip) {
-                  setAssignStops((nextTrip.stops || []).map((s) => ({ ...s })));
-                  setAssignNotes(nextTrip.notes || "");
-                }
-              }}
-            >
-              {trips.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.tripNumber} — {t.customerName} ({t.weightKg} kg)
-                </option>
-              ))}
-            </select>
-          </label>
+          <LogisticsSelect
+            variant="log"
+            label="Trip / Load"
+            value={assignTripId}
+            onChange={(e) => {
+              const nextTrip = trips.find((t) => String(t.id) === e.target.value);
+              setAssignTripId(e.target.value);
+              if (nextTrip) {
+                setAssignStops((nextTrip.stops || []).map((s) => ({ ...s })));
+                setAssignNotes(nextTrip.notes || "");
+              }
+            }}
+            options={trips.map((t) => ({
+              value: t.id,
+              label: `${t.tripNumber} — ${t.customerName} (${t.weightKg} kg)`,
+            }))}
+          />
 
           <div className="log-grid-2">
-            <label className="log-field">
-              <span className="log-field-label">Eligible Vehicle</span>
-              <select
-                className="log-select"
-                value={assignVehicleId}
-                onChange={(e) => setAssignVehicleId(e.target.value)}
-              >
-                {vehicles.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.registrationNo} · {v.vehicleType} ({v.maxWeightKg} kg)
-                  </option>
-                ))}
-              </select>
-            </label>
+            <LogisticsSelect
+              variant="log"
+              label="Eligible Vehicle"
+              value={assignVehicleId}
+              onChange={(e) => setAssignVehicleId(e.target.value)}
+              options={vehicles.map((v) => ({
+                value: v.id,
+                label: `${v.registrationNo} · ${v.vehicleType} (${v.maxWeightKg} kg)`,
+              }))}
+            />
 
-            <label className="log-field">
-              <span className="log-field-label">Driver</span>
-              <select
-                className="log-select"
-                value={assignDriverId}
-                onChange={(e) => setAssignDriverId(e.target.value)}
-              >
-                {drivers.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name} ({d.licenceNo})
-                  </option>
-                ))}
-              </select>
-            </label>
+            <LogisticsSelect
+              variant="log"
+              label="Driver"
+              value={assignDriverId}
+              onChange={(e) => setAssignDriverId(e.target.value)}
+              options={drivers.map((d) => ({
+                value: d.id,
+                label: `${d.name} (${d.licenceNo})`,
+              }))}
+            />
           </div>
 
           {eligibility && eligibility.blockers?.length > 0 && (
@@ -1016,46 +1009,38 @@ function DispatchPageView() {
             </div>
             {assignStops.map((stop, idx) => (
               <div key={stop.seq || idx} className="log-grid-2">
-                <label className="log-field">
-                  <span className="log-field-label">
-                    Stop #{idx + 1} ({stop.type})
-                  </span>
-                  <input
-                    className="log-input"
-                    value={stop.name}
-                    onChange={(e) =>
-                      setAssignStops((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
-                      )
-                    }
-                  />
-                </label>
-                <label className="log-field">
-                  <span className="log-field-label">Target ETA</span>
-                  <input
-                    className="log-input"
-                    value={stop.eta}
-                    onChange={(e) =>
-                      setAssignStops((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, eta: e.target.value } : item))
-                      )
-                    }
-                  />
-                </label>
+                <LogisticsInput
+                  variant="log"
+                  label={`Stop #${idx + 1} (${stop.type})`}
+                  value={stop.name}
+                  onChange={(e) =>
+                    setAssignStops((prev) =>
+                      prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
+                    )
+                  }
+                />
+                <LogisticsInput
+                  variant="log"
+                  label="Target ETA"
+                  value={stop.eta}
+                  onChange={(e) =>
+                    setAssignStops((prev) =>
+                      prev.map((item, i) => (i === idx ? { ...item, eta: e.target.value } : item))
+                    )
+                  }
+                />
               </div>
             ))}
           </div>
 
-          <label className="log-field">
-            <span className="log-field-label">Dispatch Instructions</span>
-            <textarea
-              rows={2}
-              className="log-textarea"
-              value={assignNotes}
-              onChange={(e) => setAssignNotes(e.target.value)}
-              placeholder="Seal #, cold-chain logger instruction, dock slot..."
-            />
-          </label>
+          <LogisticsTextarea
+            variant="log"
+            label="Dispatch Instructions"
+            rows={2}
+            value={assignNotes}
+            onChange={(e) => setAssignNotes(e.target.value)}
+            placeholder="Seal #, cold-chain logger instruction, dock slot..."
+          />
         </form>
       </FormDrawer>
 
@@ -1067,79 +1052,68 @@ function DispatchPageView() {
         title="Queue New Dispatch Load"
         subtitle="Add an unassigned freight load onto the dispatch board."
         onClose={() => setNewLoadOpen(false)}
-        footer={
+        footer={({ requestClose }) => (
           <>
-            <button type="button" className="log-btn" onClick={() => setNewLoadOpen(false)}>
+            <button type="button" className="log-btn" onClick={requestClose}>
               Cancel
             </button>
             <button type="submit" form="dispatch-new-load-form" className="log-btn log-btn-primary">
               Queue Load
             </button>
           </>
-        }
+        )}
       >
         <form id="dispatch-new-load-form" onSubmit={handleCreateLoad} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-          <label className="log-field">
-            <span className="log-field-label">Booking Reference</span>
-            <input
-              className="log-input"
-              value={newLoadForm.bookingNumber}
-              onChange={(e) => setNewLoadForm((p) => ({ ...p, bookingNumber: e.target.value }))}
-              placeholder="e.g. BK-2026-0115"
-            />
-          </label>
-          <label className="log-field">
-            <span className="log-field-label">Customer Name</span>
-            <input
-              className="log-input"
-              required
-              value={newLoadForm.customerName}
-              onChange={(e) => setNewLoadForm((p) => ({ ...p, customerName: e.target.value }))}
-            />
-          </label>
+          <LogisticsInput
+            variant="log"
+            label="Booking Reference"
+            value={newLoadForm.bookingNumber}
+            onChange={(e) => setNewLoadForm((p) => ({ ...p, bookingNumber: e.target.value }))}
+            placeholder="e.g. BK-2026-0115"
+          />
+          <LogisticsInput
+            variant="log"
+            label="Customer Name"
+            required
+            value={newLoadForm.customerName}
+            onChange={(e) => setNewLoadForm((p) => ({ ...p, customerName: e.target.value }))}
+          />
           <div className="log-grid-2">
-            <label className="log-field">
-              <span className="log-field-label">Origin Hub</span>
-              <input
-                className="log-input"
-                required
-                value={newLoadForm.originName}
-                onChange={(e) => setNewLoadForm((p) => ({ ...p, originName: e.target.value }))}
-              />
-            </label>
-            <label className="log-field">
-              <span className="log-field-label">Destination Hub</span>
-              <input
-                className="log-input"
-                required
-                value={newLoadForm.destinationName}
-                onChange={(e) => setNewLoadForm((p) => ({ ...p, destinationName: e.target.value }))}
-              />
-            </label>
+            <LogisticsInput
+              variant="log"
+              label="Origin Hub"
+              required
+              value={newLoadForm.originName}
+              onChange={(e) => setNewLoadForm((p) => ({ ...p, originName: e.target.value }))}
+            />
+            <LogisticsInput
+              variant="log"
+              label="Destination Hub"
+              required
+              value={newLoadForm.destinationName}
+              onChange={(e) => setNewLoadForm((p) => ({ ...p, destinationName: e.target.value }))}
+            />
           </div>
           <div className="log-grid-2">
-            <label className="log-field">
-              <span className="log-field-label">Payload Weight (kg)</span>
-              <input
-                type="number"
-                min="1"
-                className="log-input"
-                value={newLoadForm.weightKg}
-                onChange={(e) => setNewLoadForm((p) => ({ ...p, weightKg: e.target.value }))}
-              />
-            </label>
-            <label className="log-field">
-              <span className="log-field-label">Priority</span>
-              <select
-                className="log-select"
-                value={newLoadForm.priority}
-                onChange={(e) => setNewLoadForm((p) => ({ ...p, priority: e.target.value }))}
-              >
-                <option value="STANDARD">STANDARD</option>
-                <option value="URGENT">URGENT</option>
-                <option value="CRITICAL">CRITICAL</option>
-              </select>
-            </label>
+            <LogisticsInput
+              variant="log"
+              label="Payload Weight (kg)"
+              type="number"
+              min="1"
+              value={newLoadForm.weightKg}
+              onChange={(e) => setNewLoadForm((p) => ({ ...p, weightKg: e.target.value }))}
+            />
+            <LogisticsSelect
+              variant="log"
+              label="Priority"
+              value={newLoadForm.priority}
+              onChange={(e) => setNewLoadForm((p) => ({ ...p, priority: e.target.value }))}
+              options={[
+                { value: "STANDARD", label: "STANDARD" },
+                { value: "URGENT", label: "URGENT" },
+                { value: "CRITICAL", label: "CRITICAL" },
+              ]}
+            />
           </div>
         </form>
       </FormDrawer>

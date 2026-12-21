@@ -5,7 +5,7 @@ import { toastError, toastSuccess } from "../../components/common/Toast/toastSer
 import ConfirmActionModal from "../components/ConfirmActionModal";
 import LogisticsModal from "../components/LogisticsModal";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
-import LogisticsFieldError from "../components/LogisticsFieldError";
+import { LogisticsInput, LogisticsSelect } from "../components/LogisticsFormControls";
 import logisticsMastersService from "../services/logisticsMastersService";
 import { validateRateCardForm } from "../utils/logisticsValidation";
 import { getLogisticsErrorMessage } from "../services/logisticsHttp";
@@ -191,20 +191,32 @@ function RateCardsTab({ items, customers, routes, vehicleTypes, categories, perm
             <div className="logistics-modal-body">
               {errorMsg && <div className="logistics-error-box">{errorMsg}</div>}
               <div className="logistics-grid-2">
-                <div className="logistics-field"><label>Rate Card Code (blank = auto RC)</label><input maxLength={64} className="logistics-input" aria-invalid={Boolean(errors.rateCardCode)} value={form.rateCardCode || ""} onChange={(e) => updateField("rateCardCode", e.target.value)} /><LogisticsFieldError message={errors.rateCardCode} /></div>
-                <div className="logistics-field"><label>Rate Card Name *</label><input required maxLength={200} className="logistics-input" aria-invalid={Boolean(errors.rateCardName)} value={form.rateCardName} onChange={(e) => updateField("rateCardName", e.target.value)} /><LogisticsFieldError message={errors.rateCardName} /></div>
-                <div className="logistics-field"><label>Pricing Model</label><select className="logistics-select" aria-invalid={Boolean(errors.pricingModel)} value={form.pricingModel} onChange={(e) => updateField("pricingModel", e.target.value)}><option value="PER_KM">PER_KM</option><option value="PER_KG">PER_KG</option><option value="FLAT">FLAT</option><option value="SLAB_WEIGHT">SLAB_WEIGHT</option><option value="SLAB_DISTANCE">SLAB_DISTANCE</option></select><LogisticsFieldError message={errors.pricingModel} /></div>
-                <div className="logistics-field"><label>Base Rate ({form.currency}) *</label><input type="number" min={0} step="0.01" required className="logistics-input" aria-invalid={Boolean(errors.baseRate)} value={form.baseRate} onChange={(e) => updateField("baseRate", e.target.value)} /><LogisticsFieldError message={errors.baseRate} /></div>
-                <div className="logistics-field"><label>Minimum Charge *</label><input type="number" min={0} step="0.01" required className="logistics-input" aria-invalid={Boolean(errors.minimumCharge)} value={form.minimumCharge} onChange={(e) => updateField("minimumCharge", e.target.value)} /><LogisticsFieldError message={errors.minimumCharge} /></div>
-                <div className="logistics-field"><label>Priority *</label><input type="number" min={1} max={1000} required className="logistics-input" aria-invalid={Boolean(errors.priority)} value={form.priority} onChange={(e) => updateField("priority", e.target.value)} /><LogisticsFieldError message={errors.priority} /></div>
-                <div className="logistics-field"><label>Customer (Optional)</label><select className="logistics-select" value={form.customerId} onChange={(e) => updateField("customerId", e.target.value)}><option value="">-- Any Customer --</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.customerName}</option>)}</select></div>
-                <div className="logistics-field"><label>Route (Optional)</label><select className="logistics-select" value={form.routeId} onChange={(e) => updateField("routeId", e.target.value)}><option value="">-- Any Route --</option>{routes.map((r) => <option key={r.id} value={r.id}>{r.routeName}</option>)}</select></div>
-                <div className="logistics-field"><label>Vehicle Type (Optional)</label><select className="logistics-select" value={form.vehicleTypeId} onChange={(e) => updateField("vehicleTypeId", e.target.value)}><option value="">-- Any Vehicle Type --</option>{vehicleTypes.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></div>
-                <div className="logistics-field"><label>Material Category (Optional)</label><select className="logistics-select" value={form.materialCategoryId} onChange={(e) => updateField("materialCategoryId", e.target.value)}><option value="">-- Any Material --</option>{categories.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div>
-                <div className="logistics-field"><label>Currency (ISO) *</label><input required maxLength={3} className="logistics-input" aria-invalid={Boolean(errors.currency)} value={form.currency} onChange={(e) => updateField("currency", e.target.value.toUpperCase())} /><LogisticsFieldError message={errors.currency} /></div>
+                <LogisticsInput label="Rate Card Code (blank = auto RC)" maxLength={64} error={errors.rateCardCode} value={form.rateCardCode} onChange={(e) => updateField("rateCardCode", e.target.value)} />
+                <LogisticsInput label="Rate Card Name" required maxLength={200} error={errors.rateCardName} value={form.rateCardName} onChange={(e) => updateField("rateCardName", e.target.value)} />
+                <LogisticsSelect
+                  label="Pricing Model"
+                  error={errors.pricingModel}
+                  value={form.pricingModel}
+                  onChange={(e) => updateField("pricingModel", e.target.value)}
+                  options={[
+                    { value: "PER_KM", label: "PER_KM" },
+                    { value: "PER_KG", label: "PER_KG" },
+                    { value: "FLAT", label: "FLAT" },
+                    { value: "SLAB_WEIGHT", label: "SLAB_WEIGHT" },
+                    { value: "SLAB_DISTANCE", label: "SLAB_DISTANCE" },
+                  ]}
+                />
+                <LogisticsInput label={`Base Rate (${form.currency})`} required type="number" min={0} step="0.01" error={errors.baseRate} value={form.baseRate} onChange={(e) => updateField("baseRate", e.target.value)} />
+                <LogisticsInput label="Minimum Charge" required type="number" min={0} step="0.01" error={errors.minimumCharge} value={form.minimumCharge} onChange={(e) => updateField("minimumCharge", e.target.value)} />
+                <LogisticsInput label="Priority" required type="number" min={1} max={1000} error={errors.priority} value={form.priority} onChange={(e) => updateField("priority", e.target.value)} />
+                <LogisticsSelect label="Customer (Optional)" placeholder="-- Any Customer --" value={form.customerId} onChange={(e) => updateField("customerId", e.target.value)} options={customers.map((c) => ({ value: c.id, label: c.customerName }))} />
+                <LogisticsSelect label="Route (Optional)" placeholder="-- Any Route --" value={form.routeId} onChange={(e) => updateField("routeId", e.target.value)} options={routes.map((r) => ({ value: r.id, label: r.routeName }))} />
+                <LogisticsSelect label="Vehicle Type (Optional)" placeholder="-- Any Vehicle Type --" value={form.vehicleTypeId} onChange={(e) => updateField("vehicleTypeId", e.target.value)} options={vehicleTypes.map((v) => ({ value: v.id, label: v.name }))} />
+                <LogisticsSelect label="Material Category (Optional)" placeholder="-- Any Material --" value={form.materialCategoryId} onChange={(e) => updateField("materialCategoryId", e.target.value)} options={categories.map((m) => ({ value: m.id, label: m.name }))} />
+                <LogisticsInput label="Currency (ISO)" required maxLength={3} error={errors.currency} value={form.currency} onChange={(e) => updateField("currency", e.target.value.toUpperCase())} />
                 <div className="logistics-field" style={{ justifyContent: "flex-end" }}><label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isActive)} onChange={(e) => updateField("isActive", e.target.checked)} /> Active Rate Card</label></div>
-                <div className="logistics-field"><label>Effective From *</label><input required type="date" className="logistics-input" aria-invalid={Boolean(errors.effectiveFrom)} value={form.effectiveFrom} onChange={(e) => updateField("effectiveFrom", e.target.value)} /><LogisticsFieldError message={errors.effectiveFrom} /></div>
-                <div className="logistics-field"><label>Effective To (Optional)</label><input type="date" className="logistics-input" aria-invalid={Boolean(errors.effectiveTo)} value={form.effectiveTo} onChange={(e) => updateField("effectiveTo", e.target.value)} /><LogisticsFieldError message={errors.effectiveTo} /></div>
+                <LogisticsInput label="Effective From" required type="date" error={errors.effectiveFrom} value={form.effectiveFrom} onChange={(e) => updateField("effectiveFrom", e.target.value)} />
+                <LogisticsInput label="Effective To (Optional)" type="date" error={errors.effectiveTo} value={form.effectiveTo} onChange={(e) => updateField("effectiveTo", e.target.value)} />
               </div>
 
               <div className="logistics-toolbar" style={{ marginTop: "14px" }}>
@@ -223,7 +235,7 @@ function RateCardsTab({ items, customers, routes, vehicleTypes, categories, perm
 
             </div>
             <div className="logistics-modal-footer">
-              <button type="button" className="logistics-btn" onClick={() => setModalOpen(false)} disabled={saving}>Cancel</button>
+              <button type="button" className="logistics-btn" onClick={requestClose} disabled={saving}>Cancel</button>
               <button type="submit" className="logistics-btn logistics-btn-primary" disabled={saving}>{saving ? "Saving..." : "Save Rate Card"}</button>
             </div>
           </form>

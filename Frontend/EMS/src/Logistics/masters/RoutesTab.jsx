@@ -5,7 +5,7 @@ import { toastError, toastSuccess } from "../../components/common/Toast/toastSer
 import ConfirmActionModal from "../components/ConfirmActionModal";
 import LogisticsModal from "../components/LogisticsModal";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
-import LogisticsFieldError from "../components/LogisticsFieldError";
+import { LogisticsInput, LogisticsSelect } from "../components/LogisticsFormControls";
 import logisticsMastersService from "../services/logisticsMastersService";
 import { validateRouteForm } from "../utils/logisticsValidation";
 import { getLogisticsErrorMessage } from "../services/logisticsHttp";
@@ -181,26 +181,28 @@ function RoutesTab({ items, locations, perms, onReload }) {
             </div>
             <div className="logistics-modal-body">
               <div className="logistics-grid-2">
-                <div className="logistics-field"><label>Route Code (blank = auto RTE)</label><input maxLength={64} className="logistics-input" aria-invalid={Boolean(errors.routeCode)} value={form.routeCode || ""} onChange={(e) => updateField("routeCode", e.target.value)} /><LogisticsFieldError message={errors.routeCode} /></div>
-                <div className="logistics-field"><label>Route Name *</label><input required maxLength={200} className="logistics-input" aria-invalid={Boolean(errors.routeName)} value={form.routeName} onChange={(e) => updateField("routeName", e.target.value)} /><LogisticsFieldError message={errors.routeName} /></div>
-                <div className="logistics-field">
-                  <label>Origin Location *</label>
-                  <select required className="logistics-select" aria-invalid={Boolean(errors.originLocationId)} value={form.originLocationId} onChange={(e) => updateField("originLocationId", e.target.value)}>
-                    <option value="">-- Select Origin --</option>
-                    {locations.map((l) => <option key={l.id} value={l.id}>{l.locationName} ({l.locationCode})</option>)}
-                  </select>
-                  <LogisticsFieldError message={errors.originLocationId} />
-                </div>
-                <div className="logistics-field">
-                  <label>Destination Location *</label>
-                  <select required className="logistics-select" aria-invalid={Boolean(errors.destinationLocationId)} value={form.destinationLocationId} onChange={(e) => updateField("destinationLocationId", e.target.value)}>
-                    <option value="">-- Select Destination --</option>
-                    {locations.map((l) => <option key={l.id} value={l.id}>{l.locationName} ({l.locationCode})</option>)}
-                  </select>
-                  <LogisticsFieldError message={errors.destinationLocationId} />
-                </div>
-                <div className="logistics-field"><label>Manual Distance (KM, if no stops)</label><input type="number" min={0} step="0.1" className="logistics-input" aria-invalid={Boolean(errors.totalDistanceKm)} value={form.totalDistanceKm} onChange={(e) => updateField("totalDistanceKm", e.target.value)} /><LogisticsFieldError message={errors.totalDistanceKm} /></div>
-                <div className="logistics-field"><label>Manual Duration (Min, if no stops)</label><input type="number" min={0} className="logistics-input" aria-invalid={Boolean(errors.estimatedDurationMinutes)} value={form.estimatedDurationMinutes} onChange={(e) => updateField("estimatedDurationMinutes", e.target.value)} /><LogisticsFieldError message={errors.estimatedDurationMinutes} /></div>
+                <LogisticsInput label="Route Code (blank = auto RTE)" maxLength={64} error={errors.routeCode} value={form.routeCode} onChange={(e) => updateField("routeCode", e.target.value)} />
+                <LogisticsInput label="Route Name" required maxLength={200} error={errors.routeName} value={form.routeName} onChange={(e) => updateField("routeName", e.target.value)} />
+                <LogisticsSelect
+                  label="Origin Location"
+                  required
+                  placeholder="-- Select Origin --"
+                  error={errors.originLocationId}
+                  value={form.originLocationId}
+                  onChange={(e) => updateField("originLocationId", e.target.value)}
+                  options={locations.map((l) => ({ value: l.id, label: `${l.locationName} (${l.locationCode})` }))}
+                />
+                <LogisticsSelect
+                  label="Destination Location"
+                  required
+                  placeholder="-- Select Destination --"
+                  error={errors.destinationLocationId}
+                  value={form.destinationLocationId}
+                  onChange={(e) => updateField("destinationLocationId", e.target.value)}
+                  options={locations.map((l) => ({ value: l.id, label: `${l.locationName} (${l.locationCode})` }))}
+                />
+                <LogisticsInput label="Manual Distance (KM, if no stops)" type="number" min={0} step="0.1" error={errors.totalDistanceKm} value={form.totalDistanceKm} onChange={(e) => updateField("totalDistanceKm", e.target.value)} />
+                <LogisticsInput label="Manual Duration (Min, if no stops)" type="number" min={0} error={errors.estimatedDurationMinutes} value={form.estimatedDurationMinutes} onChange={(e) => updateField("estimatedDurationMinutes", e.target.value)} />
               </div>
 
               <div className="logistics-toolbar" style={{ marginTop: "16px" }}>
@@ -224,7 +226,7 @@ function RoutesTab({ items, locations, perms, onReload }) {
               ))}
             </div>
             <div className="logistics-modal-footer">
-              <button type="button" className="logistics-btn" onClick={() => setModalOpen(false)} disabled={saving}>Cancel</button>
+              <button type="button" className="logistics-btn" onClick={requestClose} disabled={saving}>Cancel</button>
               <button type="submit" className="logistics-btn logistics-btn-primary" disabled={saving}>{saving ? "Saving..." : "Save Route"}</button>
             </div>
           </form>

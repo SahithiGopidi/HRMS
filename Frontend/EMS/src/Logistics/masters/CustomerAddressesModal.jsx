@@ -4,7 +4,7 @@ import EmptyState from "../../components/EmptyState";
 import { toastError, toastSuccess } from "../../components/common/Toast/toastService";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
 import LogisticsModal from "../components/LogisticsModal";
-import LogisticsFieldError from "../components/LogisticsFieldError";
+import { LogisticsInput } from "../components/LogisticsFormControls";
 import logisticsMastersService from "../services/logisticsMastersService";
 import { validateCustomerAddressForm } from "../utils/logisticsValidation";
 import { getLogisticsErrorMessage } from "../services/logisticsHttp";
@@ -92,14 +92,14 @@ function CustomerAddressesModal({ customer, perms, onClose, onReload }) {
           {(perms.canAdd || (editingAddr && perms.canEdit)) && (
             <form noValidate onSubmit={handleSaveAddr} style={{ padding: "14px", background: "var(--bg-subtle, rgba(148, 163, 184, 0.08))", borderRadius: "10px", marginBottom: "16px" }}>
               <div className="logistics-grid-3">
-                <div className="logistics-field"><label>Address Label *</label><input required maxLength={100} className="logistics-input" aria-invalid={Boolean(errors.addressLabel)} placeholder="e.g. Warehouse A" value={addrForm.addressLabel} onChange={(e) => updateField("addressLabel", e.target.value)} /><LogisticsFieldError message={errors.addressLabel} /></div>
-                <div className="logistics-field"><label>Address Line 1 *</label><input required maxLength={250} className="logistics-input" aria-invalid={Boolean(errors.addressLine1)} value={addrForm.addressLine1} onChange={(e) => updateField("addressLine1", e.target.value)} /><LogisticsFieldError message={errors.addressLine1} /></div>
-                <div className="logistics-field"><label>City *</label><input required maxLength={100} className="logistics-input" aria-invalid={Boolean(errors.city)} value={addrForm.city} onChange={(e) => updateField("city", e.target.value)} /><LogisticsFieldError message={errors.city} /></div>
-                <div className="logistics-field"><label>State</label><input maxLength={100} className="logistics-input" value={addrForm.state || ""} onChange={(e) => updateField("state", e.target.value)} /></div>
-                <div className="logistics-field"><label>Postal Code</label><input maxLength={16} className="logistics-input" aria-invalid={Boolean(errors.postalCode)} value={addrForm.postalCode || ""} onChange={(e) => updateField("postalCode", e.target.value)} /><LogisticsFieldError message={errors.postalCode} /></div>
-                <div className="logistics-field"><label>Contact Phone</label><input type="tel" maxLength={20} className="logistics-input" aria-invalid={Boolean(errors.contactPhone)} value={addrForm.contactPhone || ""} onChange={(e) => updateField("contactPhone", e.target.value)} /><LogisticsFieldError message={errors.contactPhone} /></div>
-                <div className="logistics-field"><label>Latitude</label><input type="number" min={-90} max={90} step="0.000001" className="logistics-input" aria-invalid={Boolean(errors.latitude)} value={addrForm.latitude} onChange={(e) => updateField("latitude", e.target.value)} /><LogisticsFieldError message={errors.latitude} /></div>
-                <div className="logistics-field"><label>Longitude</label><input type="number" min={-180} max={180} step="0.000001" className="logistics-input" aria-invalid={Boolean(errors.longitude)} value={addrForm.longitude} onChange={(e) => updateField("longitude", e.target.value)} /><LogisticsFieldError message={errors.longitude} /></div>
+                <LogisticsInput label="Address Label" required maxLength={100} error={errors.addressLabel} placeholder="e.g. Warehouse A" value={addrForm.addressLabel} onChange={(e) => updateField("addressLabel", e.target.value)} />
+                <LogisticsInput label="Address Line 1" required maxLength={250} error={errors.addressLine1} value={addrForm.addressLine1} onChange={(e) => updateField("addressLine1", e.target.value)} />
+                <LogisticsInput label="City" required maxLength={100} error={errors.city} value={addrForm.city} onChange={(e) => updateField("city", e.target.value)} />
+                <LogisticsInput label="State" maxLength={100} value={addrForm.state} onChange={(e) => updateField("state", e.target.value)} />
+                <LogisticsInput label="Postal Code" maxLength={16} error={errors.postalCode} value={addrForm.postalCode} onChange={(e) => updateField("postalCode", e.target.value)} />
+                <LogisticsInput label="Contact Phone" type="tel" maxLength={20} error={errors.contactPhone} value={addrForm.contactPhone} onChange={(e) => updateField("contactPhone", e.target.value)} />
+                <LogisticsInput label="Latitude" type="number" min={-90} max={90} step="0.000001" error={errors.latitude} value={addrForm.latitude} onChange={(e) => updateField("latitude", e.target.value)} />
+                <LogisticsInput label="Longitude" type="number" min={-180} max={180} step="0.000001" error={errors.longitude} value={addrForm.longitude} onChange={(e) => updateField("longitude", e.target.value)} />
               </div>
               <div className="logistics-toolbar" style={{ marginTop: "12px", marginBottom: 0 }}>
                 <div className="logistics-toolbar-group">

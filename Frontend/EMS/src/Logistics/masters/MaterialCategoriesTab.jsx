@@ -5,7 +5,7 @@ import { toastError, toastSuccess } from "../../components/common/Toast/toastSer
 import ConfirmActionModal from "../components/ConfirmActionModal";
 import LogisticsModal from "../components/LogisticsModal";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
-import LogisticsFieldError from "../components/LogisticsFieldError";
+import { LogisticsInput, LogisticsSelect, LogisticsTextarea } from "../components/LogisticsFormControls";
 import logisticsMastersService from "../services/logisticsMastersService";
 import { validateMaterialCategoryForm } from "../utils/logisticsValidation";
 import { getLogisticsErrorMessage } from "../services/logisticsHttp";
@@ -170,21 +170,25 @@ function MaterialCategoriesTab({ items, perms, onReload }) {
             </div>
             <div className="logistics-modal-body">
               <div className="logistics-grid-2">
-                <div className="logistics-field"><label>Category Code *</label><input required maxLength={64} className="logistics-input" aria-invalid={Boolean(errors.categoryCode)} value={form.categoryCode} onChange={(e) => updateField("categoryCode", e.target.value)} /><LogisticsFieldError message={errors.categoryCode} /></div>
-                <div className="logistics-field"><label>Category Name *</label><input required maxLength={150} className="logistics-input" aria-invalid={Boolean(errors.name)} value={form.name} onChange={(e) => updateField("name", e.target.value)} /><LogisticsFieldError message={errors.name} /></div>
-                <div className="logistics-field"><label>Required Licence Class / Hazmat Class</label><input maxLength={64} className="logistics-input" placeholder="e.g. HAZMAT, HMV" value={form.requiresSpecialLicenseClass || ""} onChange={(e) => updateField("requiresSpecialLicenseClass", e.target.value)} /></div>
-                <div className="logistics-field">
-                  <label>Default Weight Unit</label>
-                  <select className="logistics-select" aria-invalid={Boolean(errors.defaultWeightUnit)} value={form.defaultWeightUnit} onChange={(e) => updateField("defaultWeightUnit", e.target.value)}>
-                    <option value="KG">KG</option>
-                    <option value="TON">TON</option>
-                  </select>
-                  <LogisticsFieldError message={errors.defaultWeightUnit} />
-                </div>
+                <LogisticsInput label="Category Code" required maxLength={64} error={errors.categoryCode} value={form.categoryCode} onChange={(e) => updateField("categoryCode", e.target.value)} />
+                <LogisticsInput label="Category Name" required maxLength={150} error={errors.name} value={form.name} onChange={(e) => updateField("name", e.target.value)} />
+                <LogisticsInput label="Required Licence Class / Hazmat Class" maxLength={64} placeholder="e.g. HAZMAT, HMV" value={form.requiresSpecialLicenseClass} onChange={(e) => updateField("requiresSpecialLicenseClass", e.target.value)} />
+                <LogisticsSelect
+                  label="Default Weight Unit"
+                  error={errors.defaultWeightUnit}
+                  value={form.defaultWeightUnit}
+                  onChange={(e) => updateField("defaultWeightUnit", e.target.value)}
+                  options={[{ value: "KG", label: "KG" }, { value: "TON", label: "TON" }]}
+                />
               </div>
-              <div className="logistics-field" style={{ marginTop: "12px" }}>
-                <label>Handling Instructions / Description</label>
-                <textarea rows={2} maxLength={500} className="logistics-textarea" value={form.description || ""} onChange={(e) => updateField("description", e.target.value)} />
+              <div style={{ marginTop: "12px" }}>
+                <LogisticsTextarea
+                  label="Handling Instructions / Description"
+                  rows={2}
+                  maxLength={500}
+                  value={form.description}
+                  onChange={(e) => updateField("description", e.target.value)}
+                />
               </div>
               <div className="logistics-grid-3" style={{ marginTop: "12px" }}>
                 <label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.requiresTemperatureControl)} onChange={(e) => updateField("requiresTemperatureControl", e.target.checked)} /> Requires Cold Chain</label>
@@ -193,7 +197,7 @@ function MaterialCategoriesTab({ items, perms, onReload }) {
               </div>
             </div>
             <div className="logistics-modal-footer">
-              <button type="button" className="logistics-btn" onClick={() => setModalOpen(false)} disabled={saving}>Cancel</button>
+              <button type="button" className="logistics-btn" onClick={requestClose} disabled={saving}>Cancel</button>
               <button type="submit" className="logistics-btn logistics-btn-primary" disabled={saving}>{saving ? "Saving..." : "Save"}</button>
             </div>
           </form>

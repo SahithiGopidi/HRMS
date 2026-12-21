@@ -5,7 +5,7 @@ import { toastError, toastSuccess } from "../../components/common/Toast/toastSer
 import ConfirmActionModal from "../components/ConfirmActionModal";
 import LogisticsModal from "../components/LogisticsModal";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
-import LogisticsFieldError from "../components/LogisticsFieldError";
+import { LogisticsInput, LogisticsSelect } from "../components/LogisticsFormControls";
 import complianceService from "../services/complianceService";
 import { validateInspectionTemplateForm } from "../utils/logisticsValidation";
 import { getLogisticsErrorMessage } from "../services/logisticsHttp";
@@ -142,25 +142,27 @@ function InspectionTemplatesTab({ items, vehicleTypes, perms, onReload }) {
             </div>
             <div className="logistics-modal-body">
               <div className="logistics-grid-2">
-                <div className="logistics-field"><label>Template Code *</label><input required maxLength={64} className="logistics-input" aria-invalid={Boolean(errors.templateCode)} value={form.templateCode} onChange={(e) => updateField("templateCode", e.target.value)} /><LogisticsFieldError message={errors.templateCode} /></div>
-                <div className="logistics-field"><label>Template Name *</label><input required maxLength={150} className="logistics-input" aria-invalid={Boolean(errors.templateName)} value={form.templateName} onChange={(e) => updateField("templateName", e.target.value)} /><LogisticsFieldError message={errors.templateName} /></div>
-                <div className="logistics-field">
-                  <label>Frequency / Type</label>
-                  <select className="logistics-select" aria-invalid={Boolean(errors.inspectionType)} value={form.inspectionType} onChange={(e) => updateField("inspectionType", e.target.value)}>
-                    <option value="PRE_TRIP">PRE_TRIP</option>
-                    <option value="POST_TRIP">POST_TRIP</option>
-                    <option value="WEEKLY">WEEKLY</option>
-                    <option value="MONTHLY">MONTHLY</option>
-                  </select>
-                  <LogisticsFieldError message={errors.inspectionType} />
-                </div>
-                <div className="logistics-field">
-                  <label>Vehicle Type (Optional)</label>
-                  <select className="logistics-select" value={form.vehicleTypeId} onChange={(e) => updateField("vehicleTypeId", e.target.value)}>
-                    <option value="">-- All Vehicle Types --</option>
-                    {vehicleTypes.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-                  </select>
-                </div>
+                <LogisticsInput label="Template Code" required maxLength={64} error={errors.templateCode} value={form.templateCode} onChange={(e) => updateField("templateCode", e.target.value)} />
+                <LogisticsInput label="Template Name" required maxLength={150} error={errors.templateName} value={form.templateName} onChange={(e) => updateField("templateName", e.target.value)} />
+                <LogisticsSelect
+                  label="Frequency / Type"
+                  error={errors.inspectionType}
+                  value={form.inspectionType}
+                  onChange={(e) => updateField("inspectionType", e.target.value)}
+                  options={[
+                    { value: "PRE_TRIP", label: "PRE_TRIP" },
+                    { value: "POST_TRIP", label: "POST_TRIP" },
+                    { value: "WEEKLY", label: "WEEKLY" },
+                    { value: "MONTHLY", label: "MONTHLY" },
+                  ]}
+                />
+                <LogisticsSelect
+                  label="Vehicle Type (Optional)"
+                  placeholder="-- All Vehicle Types --"
+                  value={form.vehicleTypeId}
+                  onChange={(e) => updateField("vehicleTypeId", e.target.value)}
+                  options={vehicleTypes.map((v) => ({ value: v.id, label: v.name }))}
+                />
               </div>
 
               <div style={{ marginTop: "14px" }}>
@@ -196,7 +198,7 @@ function InspectionTemplatesTab({ items, vehicleTypes, perms, onReload }) {
               </div>
             </div>
             <div className="logistics-modal-footer">
-              <button type="button" className="logistics-btn" onClick={() => setModalOpen(false)} disabled={saving}>Cancel</button>
+              <button type="button" className="logistics-btn" onClick={requestClose} disabled={saving}>Cancel</button>
               <button type="submit" className="logistics-btn logistics-btn-primary" disabled={saving}>{saving ? "Saving..." : "Save Template"}</button>
             </div>
           </form>

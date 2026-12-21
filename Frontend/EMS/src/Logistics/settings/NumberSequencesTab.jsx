@@ -4,7 +4,7 @@ import EmptyState from "../../components/EmptyState";
 import { toastError, toastSuccess } from "../../components/common/Toast/toastService";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
 import LogisticsModal from "../components/LogisticsModal";
-import LogisticsFieldError from "../components/LogisticsFieldError";
+import { LogisticsInput, LogisticsSelect } from "../components/LogisticsFormControls";
 import logisticsSettingsService from "../services/logisticsSettingsService";
 import { validateNumberSequenceForm } from "../utils/logisticsValidation";
 import { getLogisticsErrorMessage } from "../services/logisticsHttp";
@@ -61,14 +61,14 @@ function NumberSequencesTab({ sequences, canAdd, canEdit, onReload }) {
     setSeqForm(
       seq
         ? {
-            sequenceKey: seq.sequenceKey,
-            prefix: seq.prefix,
-            dateFormat: seq.dateFormat || "NONE",
-            paddingLength: seq.paddingLength ?? 4,
-            currentNumber: seq.currentNumber ?? 0,
-            resetPeriod: seq.resetPeriod || "NEVER",
-            isActive: seq.isActive !== false,
-          }
+          sequenceKey: seq.sequenceKey,
+          prefix: seq.prefix,
+          dateFormat: seq.dateFormat || "NONE",
+          paddingLength: seq.paddingLength ?? 4,
+          currentNumber: seq.currentNumber ?? 0,
+          resetPeriod: seq.resetPeriod || "NEVER",
+          isActive: seq.isActive !== false,
+        }
         : EMPTY_SEQUENCE
     );
     setModalOpen(true);
@@ -209,59 +209,65 @@ function NumberSequencesTab({ sequences, canAdd, canEdit, onReload }) {
             </div>
             <div className="logistics-modal-body">
               <div className="logistics-grid-2">
-                <div className="logistics-field">
-                  <label>Sequence Key *</label>
-                  <input
-                    required
-                    maxLength={32}
-                    className="logistics-input"
-                    aria-invalid={Boolean(errors.sequenceKey)}
-                    value={seqForm.sequenceKey}
-                    disabled={Boolean(editingSeq)}
-                    onChange={(e) => updateSeqField("sequenceKey", e.target.value)}
-                  />
-                  <LogisticsFieldError message={errors.sequenceKey} />
-                </div>
-                <div className="logistics-field">
-                  <label>Prefix *</label>
-                  <input
-                    required
-                    maxLength={32}
-                    className="logistics-input"
-                    aria-invalid={Boolean(errors.prefix)}
-                    value={seqForm.prefix}
-                    onChange={(e) => updateSeqField("prefix", e.target.value)}
-                  />
-                  <LogisticsFieldError message={errors.prefix} />
-                </div>
-                <div className="logistics-field">
-                  <label>Date Format</label>
-                  <select className="logistics-select" aria-invalid={Boolean(errors.dateFormat)} value={seqForm.dateFormat} onChange={(e) => updateSeqField("dateFormat", e.target.value)}>
-                    <option value="NONE">NONE</option>
-                    <option value="YYYYMM">YYYYMM</option>
-                    <option value="YYYYMMDD">YYYYMMDD</option>
-                  </select>
-                  <LogisticsFieldError message={errors.dateFormat} />
-                </div>
-                <div className="logistics-field">
-                  <label>Reset Period</label>
-                  <select className="logistics-select" aria-invalid={Boolean(errors.resetPeriod)} value={seqForm.resetPeriod} onChange={(e) => updateSeqField("resetPeriod", e.target.value)}>
-                    <option value="NEVER">NEVER</option>
-                    <option value="MONTHLY">MONTHLY</option>
-                    <option value="YEARLY">YEARLY</option>
-                  </select>
-                  <LogisticsFieldError message={errors.resetPeriod} />
-                </div>
-                <div className="logistics-field">
-                  <label>Padding Length *</label>
-                  <input type="number" min={1} max={12} required className="logistics-input" aria-invalid={Boolean(errors.paddingLength)} value={seqForm.paddingLength} onChange={(e) => updateSeqField("paddingLength", e.target.value)} />
-                  <LogisticsFieldError message={errors.paddingLength} />
-                </div>
-                <div className="logistics-field">
-                  <label>Current Number *</label>
-                  <input type="number" min={0} max={999999999} required className="logistics-input" aria-invalid={Boolean(errors.currentNumber)} value={seqForm.currentNumber} onChange={(e) => updateSeqField("currentNumber", e.target.value)} />
-                  <LogisticsFieldError message={errors.currentNumber} />
-                </div>
+                <LogisticsInput
+                  label="Sequence Key"
+                  required
+                  maxLength={32}
+                  error={errors.sequenceKey}
+                  value={seqForm.sequenceKey}
+                  disabled={Boolean(editingSeq)}
+                  onChange={(e) => updateSeqField("sequenceKey", e.target.value)}
+                />
+                <LogisticsInput
+                  label="Prefix"
+                  required
+                  maxLength={32}
+                  error={errors.prefix}
+                  value={seqForm.prefix}
+                  onChange={(e) => updateSeqField("prefix", e.target.value)}
+                />
+                <LogisticsSelect
+                  label="Date Format"
+                  error={errors.dateFormat}
+                  value={seqForm.dateFormat}
+                  onChange={(e) => updateSeqField("dateFormat", e.target.value)}
+                  options={[
+                    { value: "NONE", label: "NONE" },
+                    { value: "YYYYMM", label: "YYYYMM" },
+                    { value: "YYYYMMDD", label: "YYYYMMDD" },
+                  ]}
+                />
+                <LogisticsSelect
+                  label="Reset Period"
+                  error={errors.resetPeriod}
+                  value={seqForm.resetPeriod}
+                  onChange={(e) => updateSeqField("resetPeriod", e.target.value)}
+                  options={[
+                    { value: "NEVER", label: "NEVER" },
+                    { value: "MONTHLY", label: "MONTHLY" },
+                    { value: "YEARLY", label: "YEARLY" },
+                  ]}
+                />
+                <LogisticsInput
+                  label="Padding Length"
+                  required
+                  type="number"
+                  min={1}
+                  max={12}
+                  error={errors.paddingLength}
+                  value={seqForm.paddingLength}
+                  onChange={(e) => updateSeqField("paddingLength", e.target.value)}
+                />
+                <LogisticsInput
+                  label="Current Number"
+                  required
+                  type="number"
+                  min={0}
+                  max={999999999}
+                  error={errors.currentNumber}
+                  value={seqForm.currentNumber}
+                  onChange={(e) => updateSeqField("currentNumber", e.target.value)}
+                />
               </div>
               <div style={{ marginTop: "12px" }}>
                 <label className="logistics-checkbox-row">
@@ -271,7 +277,7 @@ function NumberSequencesTab({ sequences, canAdd, canEdit, onReload }) {
               </div>
             </div>
             <div className="logistics-modal-footer">
-              <button type="button" className="logistics-btn" onClick={() => setModalOpen(false)} disabled={saving}>Cancel</button>
+              <button type="button" className="logistics-btn" onClick={requestClose} disabled={saving}>Cancel</button>
               <button type="submit" className="logistics-btn logistics-btn-primary" disabled={saving}>
                 {saving ? "Saving..." : "Save Sequence"}
               </button>

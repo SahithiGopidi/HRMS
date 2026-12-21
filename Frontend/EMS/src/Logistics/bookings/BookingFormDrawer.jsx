@@ -45,6 +45,19 @@ function BookingFormDrawer({
   const [formError, setFormError] = useState("");
   const [validationErrors, setValidationErrors] = useState({});
   const bodyRef = useRef(null);
+  const wasOpenRef = useRef(false);
+
+  // Reset booking form state only when the modal opens or target record changes.
+  useEffect(() => {
+    if (open && (!wasOpenRef.current || editingBooking)) {
+      setForm(createInitialBookingForm(editingBooking, refs));
+      setQuote(editingBooking?.quote || null);
+      setFormError("");
+      setValidationErrors({});
+    }
+    wasOpenRef.current = open;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, editingBooking?.id]);
 
   const canOverrideFreight = Boolean(perms?.canEdit || perms?.canApprove);
 
@@ -336,7 +349,7 @@ function BookingFormDrawer({
       title={editingBooking ? `Edit Booking ${editingBooking.bookingNumber}` : "Create Freight Booking"}
       subtitle="Select customer, corridor route, and cargo items. Freight is auto-calculated from active RateCards."
       onClose={onClose}
-      footer={
+      footer={({ requestClose }) => (
         <div className="log-booking-footer-content">
           <div className="log-booking-footer-estimate" aria-live="polite">
             <span>Estimated freight (incl. GST)</span>
@@ -349,7 +362,7 @@ function BookingFormDrawer({
             </strong>
           </div>
           <div className="log-booking-footer-actions">
-            <button type="button" className="log-btn" onClick={onClose} disabled={saving}>
+            <button type="button" className="log-btn" onClick={requestClose} disabled={saving}>
               Cancel
             </button>
             <button type="button" className="log-btn" disabled={saving} onClick={() => submitWithStatus("DRAFT")}>
@@ -367,7 +380,7 @@ function BookingFormDrawer({
             </button>
           </div>
         </div>
-      }
+      )}
     >
       {formError && (
         <Toast

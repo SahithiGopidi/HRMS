@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { toastError, toastSuccess } from "../../components/common/Toast/toastService";
-import ConfirmActionModal from "../components/ConfirmActionModal";
-import LogisticsFieldError from "../components/LogisticsFieldError";
-import useModalBehavior from "../hooks/useModalBehavior";
+import { LogisticsInput, LogisticsSelect } from "../components/LogisticsFormControls";
+import LogisticsModal from "../components/LogisticsModal";
 import fleetService from "../services/fleetService";
 import { validateVehicleForm } from "../utils/logisticsValidation";
 import { getLogisticsErrorMessage } from "../services/logisticsHttp";
@@ -29,20 +28,6 @@ function VehicleFormModal({ open, editing, vehicleTypes, locations, onClose, onS
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
-  const {
-    backdropProps,
-    containerProps,
-    requestClose,
-    showDiscardConfirm,
-    confirmDiscard,
-    cancelDiscard,
-  } = useModalBehavior({
-    open,
-    busy: saving,
-    trackFormDirty: true,
-    onClose,
-  });
-
   useEffect(() => {
     if (open) {
       setErrors({});
@@ -59,8 +44,6 @@ function VehicleFormModal({ open, editing, vehicleTypes, locations, onClose, onS
       );
     }
   }, [open, editing]);
-
-  if (!open) return null;
 
   const updateField = (field, value) => {
     setErrors((prev) => ({ ...prev, [field]: undefined }));
@@ -104,73 +87,126 @@ function VehicleFormModal({ open, editing, vehicleTypes, locations, onClose, onS
   };
 
   return (
-    <>
-      <div className="logistics-modal-backdrop" role="presentation" {...backdropProps}>
-        <form noValidate onSubmit={handleSubmit} {...containerProps} className="logistics-modal" role="dialog" aria-modal="true">
+    <LogisticsModal
+      open={open}
+      busy={saving}
+      onClose={onClose}
+      discardTitle="Discard unsaved changes?"
+      discardMessage="You have unsaved edits in the vehicle form. Closing now will discard them."
+    >
+      {({ requestClose }) => (
+        <form noValidate onSubmit={handleSubmit}>
           <div className="logistics-modal-header">
             <h3 className="logistics-card-title">{editing ? "Edit Vehicle" : "Add Vehicle"}</h3>
             <button type="button" className="logistics-btn logistics-btn-sm" onClick={requestClose} disabled={saving}>Close</button>
           </div>
-        <div className="logistics-modal-body">
-          <div className="logistics-grid-2">
-            <div className="logistics-field"><label>Registration Number *</label><input required maxLength={24} className="logistics-input" aria-invalid={Boolean(errors.registrationNumber)} value={form.registrationNumber} onChange={(e) => updateField("registrationNumber", e.target.value)} /><LogisticsFieldError message={errors.registrationNumber} /></div>
-            <div className="logistics-field"><label>Vehicle Code (blank = auto VEH)</label><input maxLength={64} className="logistics-input" aria-invalid={Boolean(errors.vehicleCode)} value={form.vehicleCode || ""} onChange={(e) => updateField("vehicleCode", e.target.value)} /><LogisticsFieldError message={errors.vehicleCode} /></div>
-            <div className="logistics-field">
-              <label>Vehicle Type</label>
-              <select className="logistics-select" value={form.vehicleTypeId} onChange={(e) => updateField("vehicleTypeId", e.target.value)}>
-                <option value="">-- Select Type --</option>
-                {vehicleTypes.map((vt) => <option key={vt.id} value={vt.id}>{vt.name}</option>)}
-              </select>
+          <div className="logistics-modal-body">
+            <div className="logistics-grid-2">
+              <LogisticsInput
+                label="Registration Number"
+                required
+                maxLength={24}
+                error={errors.registrationNumber}
+                value={form.registrationNumber}
+                onChange={(e) => updateField("registrationNumber", e.target.value)}
+              />
+              <LogisticsInput
+                label="Vehicle Code (blank = auto VEH)"
+                maxLength={64}
+                error={errors.vehicleCode}
+                value={form.vehicleCode}
+                onChange={(e) => updateField("vehicleCode", e.target.value)}
+              />
+              <LogisticsSelect
+                label="Vehicle Type"
+                placeholder="-- Select Type --"
+                value={form.vehicleTypeId}
+                onChange={(e) => updateField("vehicleTypeId", e.target.value)}
+                options={vehicleTypes.map((vt) => ({ value: vt.id, label: vt.name }))}
+              />
+              <LogisticsSelect
+                label="Home Location"
+                placeholder="-- Select Location --"
+                value={form.homeLocationId}
+                onChange={(e) => updateField("homeLocationId", e.target.value)}
+                options={locations.map((l) => ({ value: l.id, label: l.locationName }))}
+              />
+              <LogisticsSelect
+                label="Ownership Type"
+                value={form.ownershipType}
+                onChange={(e) => updateField("ownershipType", e.target.value)}
+                options={[
+                  { value: "OWNED", label: "OWNED" },
+                  { value: "LEASED", label: "LEASED" },
+                  { value: "MARKET", label: "MARKET" },
+                ]}
+              />
+              <LogisticsSelect
+                label="Fuel Type"
+                value={form.fuelType}
+                onChange={(e) => updateField("fuelType", e.target.value)}
+                options={[
+                  { value: "DIESEL", label: "DIESEL" },
+                  { value: "PETROL", label: "PETROL" },
+                  { value: "CNG", label: "CNG" },
+                  { value: "ELECTRIC", label: "ELECTRIC" },
+                ]}
+              />
+              <LogisticsInput
+                label="Make"
+                maxLength={100}
+                value={form.make}
+                onChange={(e) => updateField("make", e.target.value)}
+              />
+              <LogisticsInput
+                label="Model"
+                maxLength={100}
+                value={form.model}
+                onChange={(e) => updateField("model", e.target.value)}
+              />
+              <LogisticsInput
+                label="Manufacture Year"
+                type="number"
+                min={1950}
+                max={new Date().getFullYear() + 1}
+                error={errors.modelYear}
+                value={form.modelYear}
+                onChange={(e) => updateField("modelYear", e.target.value)}
+              />
+              <LogisticsInput
+                label="Odometer (KM)"
+                required
+                type="number"
+                min={0}
+                max={10000000}
+                step="0.1"
+                error={errors.odometerKm}
+                value={form.odometerKm}
+                onChange={(e) => updateField("odometerKm", e.target.value)}
+              />
+              <div className="logistics-field" style={{ justifyContent: "flex-end" }}><label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isActive)} onChange={(e) => updateField("isActive", e.target.checked)} /> Active Vehicle</label></div>
+              <LogisticsInput
+                label="Chassis / VIN #"
+                maxLength={32}
+                error={errors.vinChassisNumber}
+                value={form.vinChassisNumber}
+                onChange={(e) => updateField("vinChassisNumber", e.target.value)}
+              />
+              <LogisticsInput
+                label="Engine #"
+                maxLength={64}
+                value={form.engineNumber}
+                onChange={(e) => updateField("engineNumber", e.target.value)}
+              />
             </div>
-            <div className="logistics-field">
-              <label>Home Location</label>
-              <select className="logistics-select" value={form.homeLocationId} onChange={(e) => updateField("homeLocationId", e.target.value)}>
-                <option value="">-- Select Location --</option>
-                {locations.map((l) => <option key={l.id} value={l.id}>{l.locationName}</option>)}
-              </select>
-            </div>
-            <div className="logistics-field">
-              <label>Ownership Type</label>
-              <select className="logistics-select" value={form.ownershipType} onChange={(e) => updateField("ownershipType", e.target.value)}>
-                <option value="OWNED">OWNED</option>
-                <option value="LEASED">LEASED</option>
-                <option value="MARKET">MARKET</option>
-              </select>
-            </div>
-            <div className="logistics-field">
-              <label>Fuel Type</label>
-              <select className="logistics-select" value={form.fuelType} onChange={(e) => updateField("fuelType", e.target.value)}>
-                <option value="DIESEL">DIESEL</option>
-                <option value="PETROL">PETROL</option>
-                <option value="CNG">CNG</option>
-                <option value="ELECTRIC">ELECTRIC</option>
-              </select>
-            </div>
-            <div className="logistics-field"><label>Make</label><input maxLength={100} className="logistics-input" value={form.make || ""} onChange={(e) => updateField("make", e.target.value)} /></div>
-            <div className="logistics-field"><label>Model</label><input maxLength={100} className="logistics-input" value={form.model || ""} onChange={(e) => updateField("model", e.target.value)} /></div>
-            <div className="logistics-field"><label>Manufacture Year</label><input type="number" min={1950} max={new Date().getFullYear() + 1} className="logistics-input" aria-invalid={Boolean(errors.modelYear)} value={form.modelYear} onChange={(e) => updateField("modelYear", e.target.value)} /><LogisticsFieldError message={errors.modelYear} /></div>
-            <div className="logistics-field"><label>Odometer (KM) *</label><input type="number" min={0} max={10000000} step="0.1" className="logistics-input" aria-invalid={Boolean(errors.odometerKm)} value={form.odometerKm} onChange={(e) => updateField("odometerKm", e.target.value)} /><LogisticsFieldError message={errors.odometerKm} /></div>
-            <div className="logistics-field" style={{ justifyContent: "flex-end" }}><label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isActive)} onChange={(e) => updateField("isActive", e.target.checked)} /> Active Vehicle</label></div>
-            <div className="logistics-field"><label>Chassis / VIN #</label><input maxLength={32} className="logistics-input" aria-invalid={Boolean(errors.vinChassisNumber)} value={form.vinChassisNumber || ""} onChange={(e) => updateField("vinChassisNumber", e.target.value)} /><LogisticsFieldError message={errors.vinChassisNumber} /></div>
-            <div className="logistics-field"><label>Engine #</label><input maxLength={64} className="logistics-input" value={form.engineNumber || ""} onChange={(e) => updateField("engineNumber", e.target.value)} /></div>
           </div>
-        </div>
-        <div className="logistics-modal-footer">
-          <button type="button" className="logistics-btn" onClick={onClose} disabled={saving}>Cancel</button>
-          <button type="submit" className="logistics-btn logistics-btn-primary" disabled={saving}>{saving ? "Saving..." : "Save Vehicle"}</button>
-        </div>
-      </form>
-    </div>
-
-    <ConfirmActionModal
-      open={showDiscardConfirm}
-      title="Discard unsaved changes?"
-      message="You have unsaved edits in the vehicle form. Closing now will discard them."
-      confirmLabel="Discard Changes"
-      onConfirm={confirmDiscard}
-      onCancel={cancelDiscard}
-    />
-  </>
+          <div className="logistics-modal-footer">
+            <button type="button" className="logistics-btn" onClick={requestClose} disabled={saving}>Cancel</button>
+            <button type="submit" className="logistics-btn logistics-btn-primary" disabled={saving}>{saving ? "Saving..." : "Save Vehicle"}</button>
+          </div>
+        </form>
+      )}
+    </LogisticsModal>
   );
 }
 

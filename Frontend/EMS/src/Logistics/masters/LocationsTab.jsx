@@ -5,7 +5,7 @@ import { toastError, toastSuccess } from "../../components/common/Toast/toastSer
 import ConfirmActionModal from "../components/ConfirmActionModal";
 import LogisticsModal from "../components/LogisticsModal";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
-import LogisticsFieldError from "../components/LogisticsFieldError";
+import { LogisticsInput, LogisticsSelect } from "../components/LogisticsFormControls";
 import logisticsMastersService from "../services/logisticsMastersService";
 import { validateGeofenceProbeForm, validateLocationForm } from "../utils/logisticsValidation";
 import { getLogisticsErrorMessage } from "../services/logisticsHttp";
@@ -182,37 +182,39 @@ function LocationsTab({ items, branches, perms, onReload }) {
             </div>
             <div className="logistics-modal-body">
               <div className="logistics-grid-2">
-                <div className="logistics-field"><label>Location Code (blank = auto LOC)</label><input maxLength={64} className="logistics-input" aria-invalid={Boolean(errors.locationCode)} value={form.locationCode || ""} onChange={(e) => updateField("locationCode", e.target.value)} /><LogisticsFieldError message={errors.locationCode} /></div>
-                <div className="logistics-field"><label>Location Name *</label><input required maxLength={200} className="logistics-input" aria-invalid={Boolean(errors.locationName)} value={form.locationName} onChange={(e) => updateField("locationName", e.target.value)} /><LogisticsFieldError message={errors.locationName} /></div>
-                <div className="logistics-field">
-                  <label>Location Type</label>
-                  <select className="logistics-select" aria-invalid={Boolean(errors.locationType)} value={form.locationType} onChange={(e) => updateField("locationType", e.target.value)}>
-                    <option value="HUB">HUB</option>
-                    <option value="WAREHOUSE">WAREHOUSE</option>
-                    <option value="BRANCH">BRANCH</option>
-                    <option value="YARD">YARD</option>
-                    <option value="PORT">PORT</option>
-                    <option value="CUSTOMER_SITE">CUSTOMER_SITE</option>
-                  </select>
-                  <LogisticsFieldError message={errors.locationType} />
-                </div>
-                <div className="logistics-field">
-                  <label>Link EMS Branch (Optional)</label>
-                  <select className="logistics-select" value={form.branchId} onChange={(e) => updateField("branchId", e.target.value)}>
-                    <option value="">-- None --</option>
-                    {branches.map((b) => <option key={b.id} value={b.id}>{b.branchName}</option>)}
-                  </select>
-                </div>
-                <div className="logistics-field"><label>City</label><input maxLength={100} className="logistics-input" value={form.city || ""} onChange={(e) => updateField("city", e.target.value)} /></div>
-                <div className="logistics-field"><label>Geofence Radius (m) *</label><input type="number" min={10} max={100000} required className="logistics-input" aria-invalid={Boolean(errors.geofenceRadiusMeters)} value={form.geofenceRadiusMeters} onChange={(e) => updateField("geofenceRadiusMeters", e.target.value)} /><LogisticsFieldError message={errors.geofenceRadiusMeters} /></div>
-                <div className="logistics-field"><label>Contact Phone</label><input type="tel" maxLength={20} className="logistics-input" aria-invalid={Boolean(errors.contactPhone)} value={form.contactPhone || ""} onChange={(e) => updateField("contactPhone", e.target.value)} /><LogisticsFieldError message={errors.contactPhone} /></div>
+                <LogisticsInput label="Location Code (blank = auto LOC)" maxLength={64} error={errors.locationCode} value={form.locationCode} onChange={(e) => updateField("locationCode", e.target.value)} />
+                <LogisticsInput label="Location Name" required maxLength={200} error={errors.locationName} value={form.locationName} onChange={(e) => updateField("locationName", e.target.value)} />
+                <LogisticsSelect
+                  label="Location Type"
+                  error={errors.locationType}
+                  value={form.locationType}
+                  onChange={(e) => updateField("locationType", e.target.value)}
+                  options={[
+                    { value: "HUB", label: "HUB" },
+                    { value: "WAREHOUSE", label: "WAREHOUSE" },
+                    { value: "BRANCH", label: "BRANCH" },
+                    { value: "YARD", label: "YARD" },
+                    { value: "PORT", label: "PORT" },
+                    { value: "CUSTOMER_SITE", label: "CUSTOMER_SITE" },
+                  ]}
+                />
+                <LogisticsSelect
+                  label="Link EMS Branch (Optional)"
+                  placeholder="-- None --"
+                  value={form.branchId}
+                  onChange={(e) => updateField("branchId", e.target.value)}
+                  options={branches.map((b) => ({ value: b.id, label: b.branchName }))}
+                />
+                <LogisticsInput label="City" maxLength={100} value={form.city} onChange={(e) => updateField("city", e.target.value)} />
+                <LogisticsInput label="Geofence Radius (m)" required type="number" min={10} max={100000} error={errors.geofenceRadiusMeters} value={form.geofenceRadiusMeters} onChange={(e) => updateField("geofenceRadiusMeters", e.target.value)} />
+                <LogisticsInput label="Contact Phone" type="tel" maxLength={20} error={errors.contactPhone} value={form.contactPhone} onChange={(e) => updateField("contactPhone", e.target.value)} />
                 <div className="logistics-field" style={{ justifyContent: "flex-end" }}><label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isActive)} onChange={(e) => updateField("isActive", e.target.checked)} /> Active</label></div>
-                <div className="logistics-field"><label>Latitude</label><input type="number" min={-90} max={90} step="0.000001" className="logistics-input" aria-invalid={Boolean(errors.latitude)} value={form.latitude} onChange={(e) => updateField("latitude", e.target.value)} /><LogisticsFieldError message={errors.latitude} /></div>
-                <div className="logistics-field"><label>Longitude</label><input type="number" min={-180} max={180} step="0.000001" className="logistics-input" aria-invalid={Boolean(errors.longitude)} value={form.longitude} onChange={(e) => updateField("longitude", e.target.value)} /><LogisticsFieldError message={errors.longitude} /></div>
+                <LogisticsInput label="Latitude" type="number" min={-90} max={90} step="0.000001" error={errors.latitude} value={form.latitude} onChange={(e) => updateField("latitude", e.target.value)} />
+                <LogisticsInput label="Longitude" type="number" min={-180} max={180} step="0.000001" error={errors.longitude} value={form.longitude} onChange={(e) => updateField("longitude", e.target.value)} />
               </div>
             </div>
             <div className="logistics-modal-footer">
-              <button type="button" className="logistics-btn" onClick={() => setModalOpen(false)} disabled={saving}>Cancel</button>
+              <button type="button" className="logistics-btn" onClick={requestClose} disabled={saving}>Cancel</button>
               <button type="submit" className="logistics-btn logistics-btn-primary" disabled={saving}>{saving ? "Saving..." : "Save Location"}</button>
             </div>
           </form>
@@ -228,8 +230,8 @@ function LocationsTab({ items, branches, perms, onReload }) {
             </div>
             <div className="logistics-modal-body">
               <div className="logistics-grid-2">
-                <div className="logistics-field"><label>Probe Latitude *</label><input required type="number" min={-90} max={90} step="0.000001" className="logistics-input" aria-invalid={Boolean(probeErrors.latitude)} value={probeCoords.latitude} onChange={(e) => { setProbeErrors((p) => ({ ...p, latitude: undefined })); setProbeCoords({ ...probeCoords, latitude: e.target.value }); }} /><LogisticsFieldError message={probeErrors.latitude} /></div>
-                <div className="logistics-field"><label>Probe Longitude *</label><input required type="number" min={-180} max={180} step="0.000001" className="logistics-input" aria-invalid={Boolean(probeErrors.longitude)} value={probeCoords.longitude} onChange={(e) => { setProbeErrors((p) => ({ ...p, longitude: undefined })); setProbeCoords({ ...probeCoords, longitude: e.target.value }); }} /><LogisticsFieldError message={probeErrors.longitude} /></div>
+                <LogisticsInput label="Probe Latitude" required type="number" min={-90} max={90} step="0.000001" error={probeErrors.latitude} value={probeCoords.latitude} onChange={(e) => { setProbeErrors((p) => ({ ...p, latitude: undefined })); setProbeCoords({ ...probeCoords, latitude: e.target.value }); }} />
+                <LogisticsInput label="Probe Longitude" required type="number" min={-180} max={180} step="0.000001" error={probeErrors.longitude} value={probeCoords.longitude} onChange={(e) => { setProbeErrors((p) => ({ ...p, longitude: undefined })); setProbeCoords({ ...probeCoords, longitude: e.target.value }); }} />
               </div>
               {geoResult && (
                 <div style={{ marginTop: "14px", padding: "12px", borderRadius: "10px", background: "var(--bg-subtle, #f8fafc)", border: "1px solid var(--border-soft, #e2e8f0)" }}>

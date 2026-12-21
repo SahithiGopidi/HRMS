@@ -5,7 +5,7 @@ import { toastError, toastSuccess } from "../../components/common/Toast/toastSer
 import ConfirmActionModal from "../components/ConfirmActionModal";
 import LogisticsModal from "../components/LogisticsModal";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
-import LogisticsFieldError from "../components/LogisticsFieldError";
+import { LogisticsInput, LogisticsSelect, LogisticsTextarea } from "../components/LogisticsFormControls";
 import logisticsMastersService from "../services/logisticsMastersService";
 import { validateVehicleTypeForm } from "../utils/logisticsValidation";
 import { getLogisticsErrorMessage } from "../services/logisticsHttp";
@@ -190,32 +190,33 @@ function VehicleTypesTab({ items, perms, onReload }) {
             </div>
             <div className="logistics-modal-body">
               <div className="logistics-grid-2">
-                <div className="logistics-field"><label>Type Code *</label><input required maxLength={64} className="logistics-input" aria-invalid={Boolean(errors.typeCode)} value={form.typeCode} onChange={(e) => updateField("typeCode", e.target.value)} /><LogisticsFieldError message={errors.typeCode} /></div>
-                <div className="logistics-field"><label>Type Name *</label><input required maxLength={150} className="logistics-input" aria-invalid={Boolean(errors.name)} value={form.name} onChange={(e) => updateField("name", e.target.value)} /><LogisticsFieldError message={errors.name} /></div>
-                <div className="logistics-field"><label>Capacity (KG) *</label><input type="number" min={0.01} max={500000} step="0.01" required className="logistics-input" aria-invalid={Boolean(errors.capacityKg)} value={form.capacityKg} onChange={(e) => updateField("capacityKg", e.target.value)} /><LogisticsFieldError message={errors.capacityKg} /></div>
-                <div className="logistics-field"><label>Volume (CBM)</label><input type="number" min={0} max={100000} step="0.01" className="logistics-input" aria-invalid={Boolean(errors.capacityVolumeCbm)} value={form.capacityVolumeCbm} onChange={(e) => updateField("capacityVolumeCbm", e.target.value)} /><LogisticsFieldError message={errors.capacityVolumeCbm} /></div>
-                <div className="logistics-field"><label>Axle Count</label><input type="number" min={1} max={32} className="logistics-input" aria-invalid={Boolean(errors.axleCount)} value={form.axleCount} onChange={(e) => updateField("axleCount", e.target.value)} /><LogisticsFieldError message={errors.axleCount} /></div>
-                <div className="logistics-field">
-                  <label>Default Fuel Type</label>
-                  <select className="logistics-select" value={form.fuelType} onChange={(e) => updateField("fuelType", e.target.value)}>
-                    <option value="DIESEL">DIESEL</option>
-                    <option value="PETROL">PETROL</option>
-                    <option value="CNG">CNG</option>
-                    <option value="ELECTRIC">ELECTRIC</option>
-                  </select>
-                </div>
-                <div className="logistics-field"><label>Special Licence Class (Optional)</label><input maxLength={64} className="logistics-input" aria-invalid={Boolean(errors.requiresSpecialLicenseClass)} placeholder="e.g. HMV, HAZMAT" value={form.requiresSpecialLicenseClass || ""} onChange={(e) => updateField("requiresSpecialLicenseClass", e.target.value)} /><LogisticsFieldError message={errors.requiresSpecialLicenseClass} /></div>
+                <LogisticsInput label="Type Code" required maxLength={64} error={errors.typeCode} value={form.typeCode} onChange={(e) => updateField("typeCode", e.target.value)} />
+                <LogisticsInput label="Type Name" required maxLength={150} error={errors.name} value={form.name} onChange={(e) => updateField("name", e.target.value)} />
+                <LogisticsInput label="Capacity (KG)" required type="number" min={0.01} max={500000} step="0.01" error={errors.capacityKg} value={form.capacityKg} onChange={(e) => updateField("capacityKg", e.target.value)} />
+                <LogisticsInput label="Volume (CBM)" type="number" min={0} max={100000} step="0.01" error={errors.capacityVolumeCbm} value={form.capacityVolumeCbm} onChange={(e) => updateField("capacityVolumeCbm", e.target.value)} />
+                <LogisticsInput label="Axle Count" type="number" min={1} max={32} error={errors.axleCount} value={form.axleCount} onChange={(e) => updateField("axleCount", e.target.value)} />
+                <LogisticsSelect
+                  label="Default Fuel Type"
+                  value={form.fuelType}
+                  onChange={(e) => updateField("fuelType", e.target.value)}
+                  options={[
+                    { value: "DIESEL", label: "DIESEL" },
+                    { value: "PETROL", label: "PETROL" },
+                    { value: "CNG", label: "CNG" },
+                    { value: "ELECTRIC", label: "ELECTRIC" },
+                  ]}
+                />
+                <LogisticsInput label="Special Licence Class (Optional)" maxLength={64} placeholder="e.g. HMV, HAZMAT" error={errors.requiresSpecialLicenseClass} value={form.requiresSpecialLicenseClass} onChange={(e) => updateField("requiresSpecialLicenseClass", e.target.value)} />
                 <div className="logistics-field" style={{ justifyContent: "flex-end" }}>
                   <label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isActive)} onChange={(e) => updateField("isActive", e.target.checked)} /> Active</label>
                 </div>
               </div>
-              <div className="logistics-field" style={{ marginTop: "12px" }}>
-                <label>Description</label>
-                <textarea rows={2} maxLength={500} className="logistics-textarea" value={form.description || ""} onChange={(e) => updateField("description", e.target.value)} />
+              <div style={{ marginTop: "12px" }}>
+                <LogisticsTextarea label="Description" rows={2} maxLength={500} value={form.description} onChange={(e) => updateField("description", e.target.value)} />
               </div>
             </div>
             <div className="logistics-modal-footer">
-              <button type="button" className="logistics-btn" onClick={() => setModalOpen(false)} disabled={saving}>Cancel</button>
+              <button type="button" className="logistics-btn" onClick={requestClose} disabled={saving}>Cancel</button>
               <button type="submit" className="logistics-btn logistics-btn-primary" disabled={saving}>{saving ? "Saving..." : "Save"}</button>
             </div>
           </form>

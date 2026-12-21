@@ -74,7 +74,11 @@ function FormDrawer({
 
       <div ref={bodyRef} className="log-drawer-body">{children}</div>
 
-      {footer && <div className="log-drawer-footer">{footer}</div>}
+      {footer && (
+        <div className="log-drawer-footer">
+          {typeof footer === "function" ? footer({ requestClose }) : footer}
+        </div>
+      )}
     </>
   );
 

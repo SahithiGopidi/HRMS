@@ -27,7 +27,7 @@ function releaseBodyScrollLock() {
  * - Prevents background page scroll while open (reference-counted for nested dialogs)
  * - Escape key handling scoped to the topmost open modal
  * - Safe backdrop click (requires mousedown + click on backdrop)
- * - Focus save & restore
+ * - Focus save & restore ONLY on open/close transitions (never on keystroke re-renders)
  * - Unsaved changes confirmation guard (explicit `isDirty` or DOM form input tracking)
  */
 export function useModalBehavior({
@@ -41,44 +41,65 @@ export function useModalBehavior({
   const containerRef = useRef(null);
   const previousFocusRef = useRef(null);
   const backdropMouseDownRef = useRef(false);
-  const sessionCounterRef = useRef(0);
-  const [activeSessionId, setActiveSessionId] = useState(0);
-  const [dirtySessionId, setDirtySessionId] = useState(-1);
-  const [discardSessionId, setDiscardSessionId] = useState(-1);
 
-  const hasDomChanges = Boolean(open && dirtySessionId === activeSessionId);
-  const showDiscardConfirm = Boolean(open && discardSessionId === activeSessionId);
-  const effectiveDirty = Boolean(isDirty || (trackFormDirty && hasDomChanges));
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
+  const hasDomChangesRef = useRef(false);
 
-  const requestClose = useCallback(() => {
-    if (busy) return;
-    if (effectiveDirty) {
-      setDiscardSessionId(sessionCounterRef.current);
-      return;
-    }
-    setDirtySessionId(-1);
-    setDiscardSessionId(-1);
-    onClose?.();
-  }, [busy, effectiveDirty, onClose]);
+  // Reset discard dialog when `open` transitions (including parent-driven close on save).
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (showDiscardConfirm) setShowDiscardConfirm(false);
+  }
 
-  const confirmDiscard = useCallback(() => {
-    setDiscardSessionId(-1);
-    setDirtySessionId(-1);
-    onClose?.();
-  }, [onClose]);
-
-  const cancelDiscard = useCallback(() => {
-    setDiscardSessionId(-1);
-  }, []);
+  // Keep latest values in refs inside an effect so callbacks and open/close lifecycle stay stable across renders.
+  const onCloseRef = useRef(onClose);
+  const busyRef = useRef(busy);
+  const isDirtyRef = useRef(isDirty);
+  const trackFormDirtyRef = useRef(trackFormDirty);
+  const showDiscardConfirmRef = useRef(showDiscardConfirm);
 
   useEffect(() => {
-    if (!open) return undefined;
+    onCloseRef.current = onClose;
+    busyRef.current = busy;
+    isDirtyRef.current = isDirty;
+    trackFormDirtyRef.current = trackFormDirty;
+    showDiscardConfirmRef.current = showDiscardConfirm;
+  });
 
-    sessionCounterRef.current += 1;
-    const currentSession = sessionCounterRef.current;
-    const sessionTimer = window.setTimeout(() => {
-      setActiveSessionId(currentSession);
-    }, 0);
+  const requestClose = useCallback(() => {
+    if (busyRef.current) return;
+    const dirty = Boolean(
+      isDirtyRef.current || (trackFormDirtyRef.current && hasDomChangesRef.current)
+    );
+    if (dirty) {
+      setShowDiscardConfirm(true);
+      return;
+    }
+    hasDomChangesRef.current = false;
+    setShowDiscardConfirm(false);
+    onCloseRef.current?.();
+  }, []);
+
+  const confirmDiscard = useCallback(() => {
+    setShowDiscardConfirm(false);
+    hasDomChangesRef.current = false;
+    onCloseRef.current?.();
+  }, []);
+
+  const cancelDiscard = useCallback(() => {
+    setShowDiscardConfirm(false);
+  }, []);
+
+  const resetDirty = useCallback(() => {
+    hasDomChangesRef.current = false;
+  }, []);
+
+  // Modal lifecycle effect: runs strictly when `open` toggles (or `modalId` changes),
+  // never on typing, validation updates, or inline `onClose` re-renders.
+  useEffect(() => {
+    hasDomChangesRef.current = false;
+    if (!open) return undefined;
 
     previousFocusRef.current = document.activeElement;
     modalStack.push(modalId);
@@ -93,12 +114,12 @@ export function useModalBehavior({
     const handleKeyDown = (event) => {
       if (event.key !== "Escape") return;
       if (modalStack[modalStack.length - 1] !== modalId) return;
-      if (showDiscardConfirm) {
+      if (showDiscardConfirmRef.current) {
         event.stopPropagation();
-        setDiscardSessionId(-1);
+        setShowDiscardConfirm(false);
         return;
       }
-      if (!busy) {
+      if (!busyRef.current) {
         event.stopPropagation();
         requestClose();
       }
@@ -106,7 +127,6 @@ export function useModalBehavior({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => {
-      window.clearTimeout(sessionTimer);
       window.clearTimeout(focusTimer);
       window.removeEventListener("keydown", handleKeyDown);
       const stackIdx = modalStack.lastIndexOf(modalId);
@@ -114,24 +134,23 @@ export function useModalBehavior({
         modalStack.splice(stackIdx, 1);
       }
       releaseBodyScrollLock();
-      if (previousFocusRef.current && typeof previousFocusRef.current.focus === "function") {
-        previousFocusRef.current.focus();
+      const prevEl = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (prevEl && typeof prevEl.focus === "function" && prevEl.isConnected) {
+        prevEl.focus();
       }
     };
-  }, [busy, modalId, open, requestClose, showDiscardConfirm]);
+  }, [modalId, open, requestClose]);
 
-  const markDirtyFromEvent = useCallback(
-    (event) => {
-      if (!trackFormDirty || hasDomChanges) return;
-      const target = event?.target;
-      if (!target) return;
-      const tag = String(target.tagName || "").toUpperCase();
-      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") {
-        setDirtySessionId(activeSessionId);
-      }
-    },
-    [activeSessionId, hasDomChanges, trackFormDirty]
-  );
+  const markDirtyFromEvent = useCallback((event) => {
+    if (!trackFormDirtyRef.current || hasDomChangesRef.current) return;
+    const target = event?.target;
+    if (!target) return;
+    const tag = String(target.tagName || "").toUpperCase();
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") {
+      hasDomChangesRef.current = true;
+    }
+  }, []);
 
   const backdropProps = {
     onMouseDown: (e) => {
@@ -140,7 +159,7 @@ export function useModalBehavior({
     onClick: (e) => {
       const startedOnBackdrop = backdropMouseDownRef.current;
       backdropMouseDownRef.current = false;
-      if (startedOnBackdrop && e.target === e.currentTarget && !busy) {
+      if (startedOnBackdrop && e.target === e.currentTarget && !busyRef.current) {
         requestClose();
       }
     },
@@ -157,12 +176,12 @@ export function useModalBehavior({
     containerRef,
     backdropProps,
     containerProps,
-    isDirty: effectiveDirty,
+    isDirty: Boolean(isDirty),
     requestClose,
     showDiscardConfirm,
     confirmDiscard,
     cancelDiscard,
-    resetDirty: () => setDirtySessionId(-1),
+    resetDirty,
   };
 }
 
