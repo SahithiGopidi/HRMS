@@ -2,18 +2,30 @@ import React, { useState } from "react";
 import EmptyState from "../../components/EmptyState";
 import { toastError, toastSuccess } from "../../components/common/Toast/toastService";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
+import LogisticsFieldError from "../components/LogisticsFieldError";
 import driverService from "../services/driverService";
+import { validateDriverAssignmentForm } from "../utils/logisticsValidation";
+import { getLogisticsErrorMessage } from "../services/logisticsHttp";
 
 function DriverAssignmentsTab({ driverProfileId, assignments, vehicles, perms, onReload }) {
   const [form, setForm] = useState({ vehicleId: "", isPrimary: true, assignedFrom: new Date().toISOString().slice(0, 10), notes: "" });
+  const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+
+  const updateField = (field, value) => {
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
 
   const handleAssign = async (e) => {
     e.preventDefault();
-    if (!form.vehicleId) {
-      toastError("Select a vehicle.");
+    const validation = validateDriverAssignmentForm(form);
+    if (!validation.isValid) {
+      setErrors(validation.errors);
+      toastError(validation.firstError);
       return;
     }
+    setErrors({});
     setSaving(true);
     try {
       await driverService.assignVehicle(driverProfileId, {
@@ -26,7 +38,7 @@ function DriverAssignmentsTab({ driverProfileId, assignments, vehicles, perms, o
       setForm({ vehicleId: "", isPrimary: true, assignedFrom: new Date().toISOString().slice(0, 10), notes: "" });
       await onReload();
     } catch (err) {
-      toastError(err?.response?.data?.message || "Failed to assign vehicle.");
+      toastError(getLogisticsErrorMessage(err, "Failed to assign vehicle."));
     } finally {
       setSaving(false);
     }
@@ -35,16 +47,17 @@ function DriverAssignmentsTab({ driverProfileId, assignments, vehicles, perms, o
   return (
     <div>
       {perms.canAssign && (
-        <form onSubmit={handleAssign} className="logistics-grid-4" style={{ marginBottom: "16px", padding: "12px", background: "var(--bg-subtle, #f8fafc)", borderRadius: "10px", alignItems: "end" }}>
+        <form noValidate onSubmit={handleAssign} className="logistics-grid-4" style={{ marginBottom: "16px", padding: "12px", background: "var(--bg-subtle, #f8fafc)", borderRadius: "10px", alignItems: "end" }}>
           <div className="logistics-field">
             <label>Vehicle *</label>
-            <select required className="logistics-select" value={form.vehicleId} onChange={(e) => setForm({ ...form, vehicleId: e.target.value })}>
+            <select required className="logistics-select" aria-invalid={Boolean(errors.vehicleId)} value={form.vehicleId} onChange={(e) => updateField("vehicleId", e.target.value)}>
               <option value="">-- Select Vehicle --</option>
               {vehicles.map((v) => <option key={v.id} value={v.id}>{v.registrationNumber} ({v.currentStatus})</option>)}
             </select>
+            <LogisticsFieldError message={errors.vehicleId} />
           </div>
-          <div className="logistics-field"><label>Assigned From</label><input type="date" className="logistics-input" value={form.assignedFrom} onChange={(e) => setForm({ ...form, assignedFrom: e.target.value })} /></div>
-          <label className="logistics-checkbox-row"><input type="checkbox" checked={form.isPrimary} onChange={(e) => setForm({ ...form, isPrimary: e.target.checked })} /> Primary Driver</label>
+          <div className="logistics-field"><label>Assigned From *</label><input required type="date" className="logistics-input" aria-invalid={Boolean(errors.assignedFrom)} value={form.assignedFrom} onChange={(e) => updateField("assignedFrom", e.target.value)} /><LogisticsFieldError message={errors.assignedFrom} /></div>
+          <label className="logistics-checkbox-row"><input type="checkbox" checked={form.isPrimary} onChange={(e) => updateField("isPrimary", e.target.checked)} /> Primary Driver</label>
           <button type="submit" className="logistics-btn logistics-btn-primary logistics-btn-sm" disabled={saving}>{saving ? "Assigning..." : "Assign Vehicle"}</button>
         </form>
       )}

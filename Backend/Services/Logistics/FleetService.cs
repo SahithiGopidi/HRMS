@@ -74,6 +74,7 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<VehicleDto> CreateVehicleAsync(int organizationId, string actor, SaveVehicleDto dto, ClaimsPrincipal? user = null)
         {
+            ValidateVehicleFields(dto);
             var reg = LogisticsTenantHelper.NormalizeCode(dto.RegistrationNumber);
             if (await _context.LogisticsVehicles.AnyAsync(v => v.OrganizationId == organizationId && !v.IsDeleted && v.RegistrationNumber == reg))
                 throw new InvalidOperationException($"Registration number '{reg}' already exists.");
@@ -121,6 +122,7 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<VehicleDto> UpdateVehicleAsync(int organizationId, int id, string actor, SaveVehicleDto dto, ClaimsPrincipal? user = null)
         {
+            ValidateVehicleFields(dto);
             var entity = await _context.LogisticsVehicles
                 .FirstOrDefaultAsync(v => v.OrganizationId == organizationId && v.Id == id && !v.IsDeleted)
                 ?? throw new KeyNotFoundException("Vehicle not found.");
@@ -219,6 +221,7 @@ namespace EmployeeManagementSystem.Services.Logistics
         public async Task<VehicleDocumentDto> AddVehicleDocumentAsync(int organizationId, int vehicleId, string actor, UploadVehicleDocumentDto dto, ClaimsPrincipal? user = null)
         {
             await EnsureVehicleExistsAsync(organizationId, vehicleId);
+            LogisticsValidationHelper.ValidateDateOrder(dto.IssueDate, dto.ExpiryDate, "IssueDate", "ExpiryDate");
 
             string? savedRelativePath = null;
             string? originalFileName = null;
@@ -366,6 +369,7 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<VehicleMaintenanceDto> StartMaintenanceAsync(int organizationId, int vehicleId, string actor, CreateVehicleMaintenanceDto dto, ClaimsPrincipal? user = null)
         {
+            ValidateMaintenanceFields(dto);
             var vehicle = await _context.LogisticsVehicles
                 .FirstOrDefaultAsync(v => v.OrganizationId == organizationId && v.Id == vehicleId && !v.IsDeleted)
                 ?? throw new KeyNotFoundException("Vehicle not found.");
@@ -424,6 +428,7 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<VehicleMaintenanceDto> UpdateMaintenanceAsync(int organizationId, int maintenanceId, string actor, CreateVehicleMaintenanceDto dto, ClaimsPrincipal? user = null)
         {
+            ValidateMaintenanceFields(dto);
             var record = await _context.LogisticsVehicleMaintenance
                 .FirstOrDefaultAsync(m => m.OrganizationId == organizationId && m.Id == maintenanceId && !m.IsDeleted)
                 ?? throw new KeyNotFoundException("Maintenance record not found.");
@@ -582,6 +587,7 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<FuelLogDto> AddFuelLogAsync(int organizationId, int vehicleId, string actor, CreateFuelLogDto dto, ClaimsPrincipal? user = null)
         {
+            ValidateFuelLogFields(dto);
             var vehicle = await _context.LogisticsVehicles
                 .FirstOrDefaultAsync(v => v.OrganizationId == organizationId && v.Id == vehicleId && !v.IsDeleted)
                 ?? throw new KeyNotFoundException("Vehicle not found.");
@@ -646,6 +652,7 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<FuelLogDto> UpdateFuelLogAsync(int organizationId, int fuelLogId, string actor, CreateFuelLogDto dto, ClaimsPrincipal? user = null)
         {
+            ValidateFuelLogFields(dto);
             var log = await _context.LogisticsFuelLogs
                 .FirstOrDefaultAsync(f => f.OrganizationId == organizationId && f.Id == fuelLogId && !f.IsDeleted)
                 ?? throw new KeyNotFoundException("Fuel log not found.");
@@ -682,6 +689,32 @@ namespace EmployeeManagementSystem.Services.Logistics
             await _auditLogService.LogUpdateAsync("FleetManagement", nameof(FuelLog), log.Id.ToString(),
                 $"Updated fuel log #{log.Id}", null, mapped, user: user);
             return mapped;
+        }
+
+        private static void ValidateVehicleFields(SaveVehicleDto dto)
+        {
+            LogisticsValidationHelper.ValidateRegistrationNumber(dto.RegistrationNumber);
+            LogisticsValidationHelper.ValidateCode(dto.VehicleCode, "VehicleCode", required: false);
+            LogisticsValidationHelper.ValidateIntRange(dto.ModelYear, "ModelYear", 1950, DateTime.UtcNow.Year + 1);
+            LogisticsValidationHelper.ValidateNonNegative(dto.OdometerKm, "OdometerKm", 10000000m);
+            LogisticsValidationHelper.ValidateVin(dto.VinChassisNumber);
+        }
+
+        private static void ValidateMaintenanceFields(CreateVehicleMaintenanceDto dto)
+        {
+            if (string.IsNullOrWhiteSpace(dto.Description) || dto.Description.Trim().Length < 3)
+                throw new InvalidOperationException("Maintenance description must be at least 3 characters.");
+            LogisticsValidationHelper.ValidateNonNegative(dto.OdometerAtServiceKm, "OdometerAtServiceKm", 10000000m);
+            LogisticsValidationHelper.ValidateNonNegative(dto.EstimatedCost, "EstimatedCost", 100000000m);
+            LogisticsValidationHelper.ValidateNonNegative(dto.ActualCost, "ActualCost", 100000000m);
+            LogisticsValidationHelper.ValidateNonNegative(dto.NextServiceDueOdometerKm, "NextServiceDueOdometerKm", 10000000m);
+        }
+
+        private static void ValidateFuelLogFields(CreateFuelLogDto dto)
+        {
+            LogisticsValidationHelper.ValidatePositive(dto.OdometerKm, "OdometerKm", 10000000m);
+            LogisticsValidationHelper.ValidatePositive(dto.QuantityLiters, "QuantityLiters", 10000m);
+            LogisticsValidationHelper.ValidateNonNegative(dto.PricePerLiter, "PricePerLiter", 10000m);
         }
 
         public async Task DeleteFuelLogAsync(int organizationId, int fuelLogId, string actor, ClaimsPrincipal? user = null)

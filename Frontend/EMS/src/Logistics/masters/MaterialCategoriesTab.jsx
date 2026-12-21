@@ -5,7 +5,10 @@ import { toastError, toastSuccess } from "../../components/common/Toast/toastSer
 import ConfirmActionModal from "../components/ConfirmActionModal";
 import LogisticsModal from "../components/LogisticsModal";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
+import LogisticsFieldError from "../components/LogisticsFieldError";
 import logisticsMastersService from "../services/logisticsMastersService";
+import { validateMaterialCategoryForm } from "../utils/logisticsValidation";
+import { getLogisticsErrorMessage } from "../services/logisticsHttp";
 
 const EMPTY_MC = {
   categoryCode: "",
@@ -23,6 +26,7 @@ function MaterialCategoriesTab({ items, perms, onReload }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_MC);
+  const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
@@ -36,16 +40,25 @@ function MaterialCategoriesTab({ items, perms, onReload }) {
 
   const openModal = (row = null) => {
     setEditing(row);
+    setErrors({});
     setForm(row ? { ...EMPTY_MC, ...row, categoryCode: row.categoryCode || row.code || "" } : EMPTY_MC);
     setModalOpen(true);
   };
 
+  const updateField = (field, value) => {
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!form.categoryCode.trim() || !form.name.trim()) {
-      toastError("Category Code and Name are required.");
+    const validation = validateMaterialCategoryForm(form);
+    if (!validation.isValid) {
+      setErrors(validation.errors);
+      toastError(validation.firstError);
       return;
     }
+    setErrors({});
     setSaving(true);
     try {
       const payload = {
@@ -64,7 +77,7 @@ function MaterialCategoriesTab({ items, perms, onReload }) {
       setModalOpen(false);
       await onReload();
     } catch (err) {
-      toastError(err?.response?.data?.message || "Failed to save material category.");
+      toastError(getLogisticsErrorMessage(err, "Failed to save material category."));
     } finally {
       setSaving(false);
     }
@@ -150,32 +163,33 @@ function MaterialCategoriesTab({ items, perms, onReload }) {
 
       <LogisticsModal open={modalOpen} busy={saving} onClose={() => setModalOpen(false)}>
         {({ requestClose }) => (
-          <form onSubmit={handleSave}>
+          <form noValidate onSubmit={handleSave}>
             <div className="logistics-modal-header">
               <h3 className="logistics-card-title">{editing ? "Edit Material Category" : "Add Material Category"}</h3>
               <button type="button" className="logistics-btn logistics-btn-sm" onClick={requestClose} disabled={saving}>Close</button>
             </div>
             <div className="logistics-modal-body">
               <div className="logistics-grid-2">
-                <div className="logistics-field"><label>Category Code *</label><input required className="logistics-input" value={form.categoryCode} onChange={(e) => setForm({ ...form, categoryCode: e.target.value })} /></div>
-                <div className="logistics-field"><label>Category Name *</label><input required className="logistics-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-                <div className="logistics-field"><label>Required Licence Class / Hazmat Class</label><input className="logistics-input" placeholder="e.g. HAZMAT, HMV" value={form.requiresSpecialLicenseClass || ""} onChange={(e) => setForm({ ...form, requiresSpecialLicenseClass: e.target.value })} /></div>
+                <div className="logistics-field"><label>Category Code *</label><input required maxLength={64} className="logistics-input" aria-invalid={Boolean(errors.categoryCode)} value={form.categoryCode} onChange={(e) => updateField("categoryCode", e.target.value)} /><LogisticsFieldError message={errors.categoryCode} /></div>
+                <div className="logistics-field"><label>Category Name *</label><input required maxLength={150} className="logistics-input" aria-invalid={Boolean(errors.name)} value={form.name} onChange={(e) => updateField("name", e.target.value)} /><LogisticsFieldError message={errors.name} /></div>
+                <div className="logistics-field"><label>Required Licence Class / Hazmat Class</label><input maxLength={64} className="logistics-input" placeholder="e.g. HAZMAT, HMV" value={form.requiresSpecialLicenseClass || ""} onChange={(e) => updateField("requiresSpecialLicenseClass", e.target.value)} /></div>
                 <div className="logistics-field">
                   <label>Default Weight Unit</label>
-                  <select className="logistics-select" value={form.defaultWeightUnit} onChange={(e) => setForm({ ...form, defaultWeightUnit: e.target.value })}>
+                  <select className="logistics-select" aria-invalid={Boolean(errors.defaultWeightUnit)} value={form.defaultWeightUnit} onChange={(e) => updateField("defaultWeightUnit", e.target.value)}>
                     <option value="KG">KG</option>
                     <option value="TON">TON</option>
                   </select>
+                  <LogisticsFieldError message={errors.defaultWeightUnit} />
                 </div>
               </div>
               <div className="logistics-field" style={{ marginTop: "12px" }}>
                 <label>Handling Instructions / Description</label>
-                <textarea rows={2} className="logistics-textarea" value={form.description || ""} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+                <textarea rows={2} maxLength={500} className="logistics-textarea" value={form.description || ""} onChange={(e) => updateField("description", e.target.value)} />
               </div>
               <div className="logistics-grid-3" style={{ marginTop: "12px" }}>
-                <label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.requiresTemperatureControl)} onChange={(e) => setForm({ ...form, requiresTemperatureControl: e.target.checked })} /> Requires Cold Chain</label>
-                <label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isHazardous)} onChange={(e) => setForm({ ...form, isHazardous: e.target.checked })} /> Hazardous Cargo</label>
-                <label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isActive)} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Active</label>
+                <label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.requiresTemperatureControl)} onChange={(e) => updateField("requiresTemperatureControl", e.target.checked)} /> Requires Cold Chain</label>
+                <label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isHazardous)} onChange={(e) => updateField("isHazardous", e.target.checked)} /> Hazardous Cargo</label>
+                <label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isActive)} onChange={(e) => updateField("isActive", e.target.checked)} /> Active</label>
               </div>
             </div>
             <div className="logistics-modal-footer">

@@ -205,6 +205,7 @@ namespace EmployeeManagementSystem.Controllers.Logistics
                 return Ok(await _fleetService.StartMaintenanceAsync(orgId, dto.VehicleId.Value, actor, dto, User));
             }
             catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+            catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
         }
 
         [HttpPost("vehicles/{vehicleId:int}/maintenance")]
@@ -218,6 +219,7 @@ namespace EmployeeManagementSystem.Controllers.Logistics
                 return Ok(await _fleetService.StartMaintenanceAsync(orgId, vehicleId, actor, dto, User));
             }
             catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+            catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
         }
 
         [HttpPut("maintenance/{maintenanceId:int}")]
@@ -231,6 +233,7 @@ namespace EmployeeManagementSystem.Controllers.Logistics
                 return Ok(await _fleetService.UpdateMaintenanceAsync(orgId, maintenanceId, actor, dto, User));
             }
             catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+            catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
         }
 
         [HttpPatch("maintenance/{maintenanceId:int}/status")]
@@ -308,6 +311,7 @@ namespace EmployeeManagementSystem.Controllers.Logistics
                 return Ok(await _fleetService.AddFuelLogAsync(orgId, dto.VehicleId.Value, actor, dto, User));
             }
             catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+            catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
         }
 
         [HttpPost("vehicles/{vehicleId:int}/fuel-logs")]
@@ -321,6 +325,7 @@ namespace EmployeeManagementSystem.Controllers.Logistics
                 return Ok(await _fleetService.AddFuelLogAsync(orgId, vehicleId, actor, dto, User));
             }
             catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+            catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
         }
 
         [HttpPut("fuel-logs/{fuelLogId:int}")]
@@ -334,6 +339,7 @@ namespace EmployeeManagementSystem.Controllers.Logistics
                 return Ok(await _fleetService.UpdateFuelLogAsync(orgId, fuelLogId, actor, dto, User));
             }
             catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+            catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
         }
 
         [HttpDelete("fuel-logs/{fuelLogId:int}")]

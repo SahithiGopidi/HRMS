@@ -149,6 +149,7 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<DriverProfileDto> CreateDriverAsync(int organizationId, string actor, SaveDriverProfileDto dto, ClaimsPrincipal? user = null)
         {
+            ValidateDriverFields(dto);
             var empId = dto.EmployeeId.Trim();
             var employee = await _context.Employees
                 .AsNoTracking()
@@ -197,6 +198,7 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<DriverProfileDto> UpdateDriverAsync(int organizationId, int id, string actor, SaveDriverProfileDto dto, ClaimsPrincipal? user = null)
         {
+            ValidateDriverFields(dto);
             var profile = await _context.LogisticsDriverProfiles
                 .FirstOrDefaultAsync(d => d.OrganizationId == organizationId && d.Id == id && !d.IsDeleted)
                 ?? throw new KeyNotFoundException("Driver profile not found.");
@@ -275,8 +277,11 @@ namespace EmployeeManagementSystem.Services.Logistics
         {
             await EnsureDriverExistsAsync(organizationId, driverProfileId);
 
+            if (string.IsNullOrWhiteSpace(dto.LicenceNumber) || dto.LicenceNumber.Trim().Length < 4)
+                throw new InvalidOperationException("LicenceNumber must be at least 4 characters.");
             if (dto.IssueDate.HasValue && dto.ExpiryDate.Date < dto.IssueDate.Value.Date)
                 throw new InvalidOperationException("Licence ExpiryDate cannot be earlier than IssueDate.");
+            LogisticsValidationHelper.ValidateDateOrder(dto.IssueDate, dto.HazmatEndorsementExpiry, "IssueDate", "HazmatEndorsementExpiry");
 
             string? savedPath = null;
             string? originalName = null;
@@ -631,6 +636,14 @@ namespace EmployeeManagementSystem.Services.Logistics
                 $"Ended duty log #{log.Id} ({log.TotalMinutes} mins)", newValues: result, user: user);
 
             return result;
+        }
+
+        private static void ValidateDriverFields(SaveDriverProfileDto dto)
+        {
+            LogisticsValidationHelper.ValidateCode(dto.DriverCode, "DriverCode", required: false);
+            LogisticsValidationHelper.ValidateBloodGroup(dto.BloodGroup);
+            LogisticsValidationHelper.ValidatePhone(dto.EmergencyContactPhone, "EmergencyContactPhone");
+            LogisticsValidationHelper.ValidateIntRange(dto.ExperienceYears, "ExperienceYears", 0, 70);
         }
 
         private async Task EnsureDriverExistsAsync(int organizationId, int driverProfileId)

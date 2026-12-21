@@ -2,21 +2,28 @@ import React, { useState } from "react";
 import { FaCheckCircle, FaShieldAlt, FaTimesCircle } from "react-icons/fa";
 import { toastError, toastWarning } from "../../components/common/Toast/toastService";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
+import LogisticsFieldError from "../components/LogisticsFieldError";
 import eligibilityService from "../services/eligibilityService";
+import { validateEligibilityForm } from "../utils/logisticsValidation";
+import { getLogisticsErrorMessage } from "../services/logisticsHttp";
 
 function EligibilityCheckPanel({ vehicles = [], drivers = [], materialCategories = [] }) {
   const [vehicleId, setVehicleId] = useState("");
   const [driverProfileId, setDriverProfileId] = useState("");
   const [materialCategoryId, setMaterialCategoryId] = useState("");
+  const [errors, setErrors] = useState({});
   const [result, setResult] = useState(null);
   const [checking, setChecking] = useState(false);
 
   const handleCheck = async (e) => {
     e.preventDefault();
-    if (!vehicleId && !driverProfileId) {
-      toastWarning("Select at least a vehicle or a driver to evaluate dispatch eligibility.");
+    const validation = validateEligibilityForm({ vehicleId, driverProfileId });
+    if (!validation.isValid) {
+      setErrors(validation.errors);
+      toastWarning(validation.firstError);
       return;
     }
+    setErrors({});
     setChecking(true);
     try {
       const data = await eligibilityService.checkEligibility({
@@ -26,7 +33,7 @@ function EligibilityCheckPanel({ vehicles = [], drivers = [], materialCategories
       });
       setResult(data);
     } catch (err) {
-      toastError(err?.response?.data?.message || "Failed to evaluate dispatch eligibility.");
+      toastError(getLogisticsErrorMessage(err, "Failed to evaluate dispatch eligibility."));
     } finally {
       setChecking(false);
     }
@@ -44,17 +51,18 @@ function EligibilityCheckPanel({ vehicles = [], drivers = [], materialCategories
         )}
       </div>
 
-      <form onSubmit={handleCheck} className="logistics-grid-4" style={{ alignItems: "end" }}>
+      <form noValidate onSubmit={handleCheck} className="logistics-grid-4" style={{ alignItems: "end" }}>
         <div className="logistics-field">
           <label>Vehicle</label>
-          <select className="logistics-select" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
+          <select className="logistics-select" aria-invalid={Boolean(errors.vehicleId)} value={vehicleId} onChange={(e) => { setErrors({}); setVehicleId(e.target.value); }}>
             <option value="">-- Select Vehicle --</option>
             {vehicles.map((v) => <option key={v.id} value={v.id}>{v.registrationNumber} ({v.currentStatus})</option>)}
           </select>
+          <LogisticsFieldError message={errors.vehicleId} />
         </div>
         <div className="logistics-field">
           <label>Driver</label>
-          <select className="logistics-select" value={driverProfileId} onChange={(e) => setDriverProfileId(e.target.value)}>
+          <select className="logistics-select" value={driverProfileId} onChange={(e) => { setErrors({}); setDriverProfileId(e.target.value); }}>
             <option value="">-- Select Driver --</option>
             {drivers.map((d) => <option key={d.id} value={d.id}>{d.employeeName} ({d.availabilityStatus})</option>)}
           </select>

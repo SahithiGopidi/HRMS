@@ -14,6 +14,7 @@ function ExpiryAlertsBanner({
 }) {
   const [alerts, setAlerts] = useState([]);
   const [scanning, setScanning] = useState(false);
+  const [resolvingId, setResolvingId] = useState(null);
 
   const loadAlerts = async () => {
     try {
@@ -47,6 +48,7 @@ function ExpiryAlertsBanner({
   };
 
   const handleResolve = async (alertId) => {
+    setResolvingId(alertId);
     try {
       await complianceService.resolveExpiryAlert(alertId);
       toastSuccess("Expiry alert resolved.");
@@ -54,6 +56,8 @@ function ExpiryAlertsBanner({
       onChanged?.();
     } catch (err) {
       toastError(err?.response?.data?.message || "Failed to resolve alert.");
+    } finally {
+      setResolvingId(null);
     }
   };
 
@@ -131,9 +135,10 @@ function ExpiryAlertsBanner({
                       <button
                         type="button"
                         className="logistics-btn logistics-btn-sm logistics-btn-success"
+                        disabled={resolvingId === a.id}
                         onClick={() => handleResolve(a.id)}
                       >
-                        <FaCheck /> Resolve
+                        <FaCheck /> {resolvingId === a.id ? "Resolving..." : "Resolve"}
                       </button>
                     </td>
                   )}

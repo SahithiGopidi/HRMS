@@ -5,7 +5,10 @@ import { toastError, toastSuccess } from "../../components/common/Toast/toastSer
 import ConfirmActionModal from "../components/ConfirmActionModal";
 import LogisticsModal from "../components/LogisticsModal";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
+import LogisticsFieldError from "../components/LogisticsFieldError";
 import logisticsMastersService from "../services/logisticsMastersService";
+import { validateVehicleTypeForm } from "../utils/logisticsValidation";
+import { getLogisticsErrorMessage } from "../services/logisticsHttp";
 
 const EMPTY_VT = {
   typeCode: "",
@@ -24,6 +27,7 @@ function VehicleTypesTab({ items, perms, onReload }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_VT);
+  const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
@@ -37,6 +41,7 @@ function VehicleTypesTab({ items, perms, onReload }) {
 
   const openModal = (row = null) => {
     setEditing(row);
+    setErrors({});
     setForm(
       row
         ? {
@@ -51,12 +56,20 @@ function VehicleTypesTab({ items, perms, onReload }) {
     setModalOpen(true);
   };
 
+  const updateField = (field, value) => {
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!form.typeCode.trim() || !form.name.trim()) {
-      toastError("Type Code and Type Name are required.");
+    const validation = validateVehicleTypeForm(form);
+    if (!validation.isValid) {
+      setErrors(validation.errors);
+      toastError(validation.firstError);
       return;
     }
+    setErrors({});
     setSaving(true);
     try {
       const payload = {
@@ -64,7 +77,7 @@ function VehicleTypesTab({ items, perms, onReload }) {
         typeCode: form.typeCode.trim().toUpperCase(),
         code: form.typeCode.trim().toUpperCase(),
         name: form.name.trim(),
-        capacityKg: Number(form.capacityKg || 0),
+        capacityKg: Number(form.capacityKg),
         capacityVolumeCbm: form.capacityVolumeCbm === "" ? null : Number(form.capacityVolumeCbm),
         axleCount: form.axleCount === "" ? null : Number(form.axleCount),
       };
@@ -78,7 +91,7 @@ function VehicleTypesTab({ items, perms, onReload }) {
       setModalOpen(false);
       await onReload();
     } catch (err) {
-      toastError(err?.response?.data?.message || "Failed to save vehicle type.");
+      toastError(getLogisticsErrorMessage(err, "Failed to save vehicle type."));
     } finally {
       setSaving(false);
     }
@@ -170,35 +183,35 @@ function VehicleTypesTab({ items, perms, onReload }) {
 
       <LogisticsModal open={modalOpen} busy={saving} onClose={() => setModalOpen(false)}>
         {({ requestClose }) => (
-          <form onSubmit={handleSave}>
+          <form noValidate onSubmit={handleSave}>
             <div className="logistics-modal-header">
               <h3 className="logistics-card-title">{editing ? "Edit Vehicle Type" : "Add Vehicle Type"}</h3>
               <button type="button" className="logistics-btn logistics-btn-sm" onClick={requestClose} disabled={saving}>Close</button>
             </div>
             <div className="logistics-modal-body">
               <div className="logistics-grid-2">
-                <div className="logistics-field"><label>Type Code *</label><input required className="logistics-input" value={form.typeCode} onChange={(e) => setForm({ ...form, typeCode: e.target.value })} /></div>
-                <div className="logistics-field"><label>Type Name *</label><input required className="logistics-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-                <div className="logistics-field"><label>Capacity (KG) *</label><input type="number" min={0} step="0.01" className="logistics-input" value={form.capacityKg} onChange={(e) => setForm({ ...form, capacityKg: e.target.value })} /></div>
-                <div className="logistics-field"><label>Volume (CBM)</label><input type="number" step="0.01" className="logistics-input" value={form.capacityVolumeCbm} onChange={(e) => setForm({ ...form, capacityVolumeCbm: e.target.value })} /></div>
-                <div className="logistics-field"><label>Axle Count</label><input type="number" min={1} className="logistics-input" value={form.axleCount} onChange={(e) => setForm({ ...form, axleCount: e.target.value })} /></div>
+                <div className="logistics-field"><label>Type Code *</label><input required maxLength={64} className="logistics-input" aria-invalid={Boolean(errors.typeCode)} value={form.typeCode} onChange={(e) => updateField("typeCode", e.target.value)} /><LogisticsFieldError message={errors.typeCode} /></div>
+                <div className="logistics-field"><label>Type Name *</label><input required maxLength={150} className="logistics-input" aria-invalid={Boolean(errors.name)} value={form.name} onChange={(e) => updateField("name", e.target.value)} /><LogisticsFieldError message={errors.name} /></div>
+                <div className="logistics-field"><label>Capacity (KG) *</label><input type="number" min={0.01} max={500000} step="0.01" required className="logistics-input" aria-invalid={Boolean(errors.capacityKg)} value={form.capacityKg} onChange={(e) => updateField("capacityKg", e.target.value)} /><LogisticsFieldError message={errors.capacityKg} /></div>
+                <div className="logistics-field"><label>Volume (CBM)</label><input type="number" min={0} max={100000} step="0.01" className="logistics-input" aria-invalid={Boolean(errors.capacityVolumeCbm)} value={form.capacityVolumeCbm} onChange={(e) => updateField("capacityVolumeCbm", e.target.value)} /><LogisticsFieldError message={errors.capacityVolumeCbm} /></div>
+                <div className="logistics-field"><label>Axle Count</label><input type="number" min={1} max={32} className="logistics-input" aria-invalid={Boolean(errors.axleCount)} value={form.axleCount} onChange={(e) => updateField("axleCount", e.target.value)} /><LogisticsFieldError message={errors.axleCount} /></div>
                 <div className="logistics-field">
                   <label>Default Fuel Type</label>
-                  <select className="logistics-select" value={form.fuelType} onChange={(e) => setForm({ ...form, fuelType: e.target.value })}>
+                  <select className="logistics-select" value={form.fuelType} onChange={(e) => updateField("fuelType", e.target.value)}>
                     <option value="DIESEL">DIESEL</option>
                     <option value="PETROL">PETROL</option>
                     <option value="CNG">CNG</option>
                     <option value="ELECTRIC">ELECTRIC</option>
                   </select>
                 </div>
-                <div className="logistics-field"><label>Special Licence Class (Optional)</label><input className="logistics-input" placeholder="e.g. HMV, HAZMAT" value={form.requiresSpecialLicenseClass || ""} onChange={(e) => setForm({ ...form, requiresSpecialLicenseClass: e.target.value })} /></div>
+                <div className="logistics-field"><label>Special Licence Class (Optional)</label><input maxLength={64} className="logistics-input" aria-invalid={Boolean(errors.requiresSpecialLicenseClass)} placeholder="e.g. HMV, HAZMAT" value={form.requiresSpecialLicenseClass || ""} onChange={(e) => updateField("requiresSpecialLicenseClass", e.target.value)} /><LogisticsFieldError message={errors.requiresSpecialLicenseClass} /></div>
                 <div className="logistics-field" style={{ justifyContent: "flex-end" }}>
-                  <label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isActive)} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Active</label>
+                  <label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isActive)} onChange={(e) => updateField("isActive", e.target.checked)} /> Active</label>
                 </div>
               </div>
               <div className="logistics-field" style={{ marginTop: "12px" }}>
                 <label>Description</label>
-                <textarea rows={2} className="logistics-textarea" value={form.description || ""} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+                <textarea rows={2} maxLength={500} className="logistics-textarea" value={form.description || ""} onChange={(e) => updateField("description", e.target.value)} />
               </div>
             </div>
             <div className="logistics-modal-footer">

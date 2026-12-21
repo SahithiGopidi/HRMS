@@ -218,6 +218,7 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<TaxChargeConfigDto> CreateTaxChargeAsync(int organizationId, string actor, SaveTaxChargeConfigDto dto, ClaimsPrincipal? user = null)
         {
+            ValidateTaxChargeFields(dto);
             var code = LogisticsTenantHelper.NormalizeCode(dto.Code);
             if (await _context.LogisticsTaxChargeConfigs.AnyAsync(t => t.OrganizationId == organizationId && !t.IsDeleted && t.Code == code))
                 throw new InvalidOperationException($"Tax/charge code '{code}' already exists.");
@@ -251,6 +252,7 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<TaxChargeConfigDto> UpdateTaxChargeAsync(int organizationId, int id, string actor, SaveTaxChargeConfigDto dto, ClaimsPrincipal? user = null)
         {
+            ValidateTaxChargeFields(dto);
             var entity = await _context.LogisticsTaxChargeConfigs
                 .FirstOrDefaultAsync(t => t.OrganizationId == organizationId && t.Id == id && !t.IsDeleted)
                 ?? throw new KeyNotFoundException("Tax/charge configuration not found.");
@@ -368,14 +370,37 @@ namespace EmployeeManagementSystem.Services.Logistics
             return result;
         }
 
+        private static void ValidateTaxChargeFields(SaveTaxChargeConfigDto dto)
+        {
+            LogisticsValidationHelper.ValidateCode(dto.Code, "Tax/Charge Code", required: true);
+            var mode = (dto.CalculationMode ?? string.Empty).Trim().ToUpperInvariant();
+            if (mode != "PERCENTAGE" && mode != "FIXED")
+                throw new InvalidOperationException("CalculationMode must be PERCENTAGE or FIXED.");
+
+            decimal maxRate = mode == "PERCENTAGE" ? 100m : 100000000m;
+            LogisticsValidationHelper.ValidateNonNegative(dto.RateValue, "RateValue", maxRate);
+        }
+
         private static void ValidateRateCardAndSlabs(SaveRateCardDto dto)
         {
-            if (dto.EffectiveTo.HasValue && dto.EffectiveTo.Value.Date < dto.EffectiveFrom.Date)
-                throw new InvalidOperationException("EffectiveTo date must be on or after EffectiveFrom date.");
+            LogisticsValidationHelper.ValidateCode(dto.RateCardCode, "RateCardCode", required: false);
+            LogisticsValidationHelper.ValidateNonNegative(dto.BaseRate, "BaseRate", 100000000m);
+            LogisticsValidationHelper.ValidateNonNegative(dto.MinimumCharge, "MinimumCharge", 100000000m);
+            LogisticsValidationHelper.ValidateCurrency(dto.Currency, "Currency");
+            LogisticsValidationHelper.ValidateIntRange(dto.Priority, "Priority", 1, 1000);
+            LogisticsValidationHelper.ValidateDateOrder(dto.EffectiveFrom, dto.EffectiveTo, "EffectiveFrom", "EffectiveTo");
 
             var slabs = (dto.Slabs ?? new List<RateSlabDto>()).OrderBy(s => s.FromValue).ToList();
+            if ((dto.PricingModel ?? string.Empty).Trim().StartsWith("SLAB_", StringComparison.OrdinalIgnoreCase) && slabs.Count == 0)
+                throw new InvalidOperationException($"At least one rate slab is required for pricing model '{dto.PricingModel}'.");
+
             for (int i = 0; i < slabs.Count; i++)
             {
+                LogisticsValidationHelper.ValidateNonNegative(slabs[i].FromValue, $"Slab #{i + 1} FromValue", 10000000m);
+                LogisticsValidationHelper.ValidateNonNegative(slabs[i].ToValue, $"Slab #{i + 1} ToValue", 10000000m);
+                LogisticsValidationHelper.ValidateNonNegative(slabs[i].RatePerUnit, $"Slab #{i + 1} RatePerUnit", 100000000m);
+                LogisticsValidationHelper.ValidateNonNegative(slabs[i].FixedCharge, $"Slab #{i + 1} FixedCharge", 100000000m);
+
                 if (slabs[i].FromValue > slabs[i].ToValue)
                     throw new InvalidOperationException($"Rate slab #{i + 1} has FromValue > ToValue.");
 

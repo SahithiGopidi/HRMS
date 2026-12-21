@@ -101,6 +101,7 @@ namespace EmployeeManagementSystem.Controllers.Logistics
                 return Ok(await _complianceService.CreateInspectionAsync(orgId, actor, dto, User));
             }
             catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+            catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
         }
 
         [HttpPut("inspections/{id:int}")]
@@ -114,6 +115,7 @@ namespace EmployeeManagementSystem.Controllers.Logistics
                 return Ok(await _complianceService.UpdateInspectionAsync(orgId, id, actor, dto, User));
             }
             catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+            catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
         }
 
         [HttpPost("inspections/{id:int}/signoff")]
@@ -156,8 +158,12 @@ namespace EmployeeManagementSystem.Controllers.Logistics
         public async Task<IActionResult> CreateIncident([FromBody] SaveIncidentDto dto)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
-            var (orgId, actor) = await LogisticsTenantHelper.RequireTenantContextAsync(_context, User);
-            return Ok(await _complianceService.CreateIncidentAsync(orgId, actor, dto, User));
+            try
+            {
+                var (orgId, actor) = await LogisticsTenantHelper.RequireTenantContextAsync(_context, User);
+                return Ok(await _complianceService.CreateIncidentAsync(orgId, actor, dto, User));
+            }
+            catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
         }
 
         [HttpPut("incidents/{id:int}")]
@@ -171,6 +177,7 @@ namespace EmployeeManagementSystem.Controllers.Logistics
                 return Ok(await _complianceService.UpdateIncidentAsync(orgId, id, actor, dto, User));
             }
             catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+            catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
         }
 
         [HttpPatch("incidents/{id:int}/status")]
@@ -238,6 +245,7 @@ namespace EmployeeManagementSystem.Controllers.Logistics
                 return Ok(await _complianceService.CreateClaimAsync(orgId, actor, dto, User));
             }
             catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+            catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
         }
 
         [HttpPut("insurance-claims/{id:int}")]
@@ -251,6 +259,7 @@ namespace EmployeeManagementSystem.Controllers.Logistics
                 return Ok(await _complianceService.UpdateClaimAsync(orgId, id, actor, dto, User));
             }
             catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+            catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
         }
 
         [HttpPatch("insurance-claims/{id:int}/status")]
@@ -283,6 +292,7 @@ namespace EmployeeManagementSystem.Controllers.Logistics
                 return Ok(await _complianceService.ApproveClaimAsync(orgId, id, actor, approvedAmount, User));
             }
             catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+            catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
         }
 
         [HttpDelete("insurance-claims/{id:int}")]
@@ -312,8 +322,12 @@ namespace EmployeeManagementSystem.Controllers.Logistics
         public async Task<IActionResult> CreateViolation([FromBody] SaveSafetyViolationDto dto)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
-            var (orgId, actor) = await LogisticsTenantHelper.RequireTenantContextAsync(_context, User);
-            return Ok(await _complianceService.CreateViolationAsync(orgId, actor, dto, User));
+            try
+            {
+                var (orgId, actor) = await LogisticsTenantHelper.RequireTenantContextAsync(_context, User);
+                return Ok(await _complianceService.CreateViolationAsync(orgId, actor, dto, User));
+            }
+            catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
         }
 
         [HttpPut("safety-violations/{id:int}")]
@@ -327,6 +341,7 @@ namespace EmployeeManagementSystem.Controllers.Logistics
                 return Ok(await _complianceService.UpdateViolationAsync(orgId, id, actor, dto, User));
             }
             catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+            catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
         }
 
         [HttpPatch("safety-violations/{id:int}/status")]

@@ -4,7 +4,10 @@ import EmptyState from "../../components/EmptyState";
 import { toastError, toastSuccess } from "../../components/common/Toast/toastService";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
 import LogisticsModal from "../components/LogisticsModal";
+import LogisticsFieldError from "../components/LogisticsFieldError";
 import logisticsMastersService from "../services/logisticsMastersService";
+import { validateCustomerAddressForm } from "../utils/logisticsValidation";
+import { getLogisticsErrorMessage } from "../services/logisticsHttp";
 
 const EMPTY_ADDR = {
   addressLabel: "",
@@ -26,22 +29,34 @@ const EMPTY_ADDR = {
 function CustomerAddressesModal({ customer, perms, onClose, onReload }) {
   const [editingAddr, setEditingAddr] = useState(null);
   const [addrForm, setAddrForm] = useState(EMPTY_ADDR);
+  const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
   if (!customer) return null;
 
   const addresses = customer.addresses || [];
 
+  const updateField = (field, value) => {
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setAddrForm((prev) => ({ ...prev, [field]: value }));
+  };
+
   const handleSaveAddr = async (e) => {
     e.preventDefault();
-    if (!addrForm.addressLabel.trim() || !addrForm.addressLine1.trim() || !addrForm.city.trim()) {
-      toastError("Address label, line 1, and city are required.");
+    const validation = validateCustomerAddressForm(addrForm);
+    if (!validation.isValid) {
+      setErrors(validation.errors);
+      toastError(validation.firstError);
       return;
     }
+    setErrors({});
     setSaving(true);
     try {
       const payload = {
         ...addrForm,
+        addressLabel: addrForm.addressLabel.trim(),
+        addressLine1: addrForm.addressLine1.trim(),
+        city: addrForm.city.trim(),
         latitude: addrForm.latitude === "" || addrForm.latitude == null ? null : Number(addrForm.latitude),
         longitude: addrForm.longitude === "" || addrForm.longitude == null ? null : Number(addrForm.longitude),
       };
@@ -56,7 +71,7 @@ function CustomerAddressesModal({ customer, perms, onClose, onReload }) {
       setAddrForm(EMPTY_ADDR);
       await onReload();
     } catch (err) {
-      toastError(err?.response?.data?.message || "Failed to save customer address.");
+      toastError(getLogisticsErrorMessage(err, "Failed to save customer address."));
     } finally {
       setSaving(false);
     }
@@ -75,14 +90,16 @@ function CustomerAddressesModal({ customer, perms, onClose, onReload }) {
 
         <div className="logistics-modal-body">
           {(perms.canAdd || (editingAddr && perms.canEdit)) && (
-            <form onSubmit={handleSaveAddr} style={{ padding: "14px", background: "var(--bg-subtle, rgba(148, 163, 184, 0.08))", borderRadius: "10px", marginBottom: "16px" }}>
+            <form noValidate onSubmit={handleSaveAddr} style={{ padding: "14px", background: "var(--bg-subtle, rgba(148, 163, 184, 0.08))", borderRadius: "10px", marginBottom: "16px" }}>
               <div className="logistics-grid-3">
-                <div className="logistics-field"><label>Address Label *</label><input required className="logistics-input" placeholder="e.g. Warehouse A" value={addrForm.addressLabel} onChange={(e) => setAddrForm({ ...addrForm, addressLabel: e.target.value })} /></div>
-                <div className="logistics-field"><label>Address Line 1 *</label><input required className="logistics-input" value={addrForm.addressLine1} onChange={(e) => setAddrForm({ ...addrForm, addressLine1: e.target.value })} /></div>
-                <div className="logistics-field"><label>City *</label><input required className="logistics-input" value={addrForm.city} onChange={(e) => setAddrForm({ ...addrForm, city: e.target.value })} /></div>
-                <div className="logistics-field"><label>State</label><input className="logistics-input" value={addrForm.state || ""} onChange={(e) => setAddrForm({ ...addrForm, state: e.target.value })} /></div>
-                <div className="logistics-field"><label>Latitude</label><input type="number" step="0.000001" className="logistics-input" value={addrForm.latitude} onChange={(e) => setAddrForm({ ...addrForm, latitude: e.target.value })} /></div>
-                <div className="logistics-field"><label>Longitude</label><input type="number" step="0.000001" className="logistics-input" value={addrForm.longitude} onChange={(e) => setAddrForm({ ...addrForm, longitude: e.target.value })} /></div>
+                <div className="logistics-field"><label>Address Label *</label><input required maxLength={100} className="logistics-input" aria-invalid={Boolean(errors.addressLabel)} placeholder="e.g. Warehouse A" value={addrForm.addressLabel} onChange={(e) => updateField("addressLabel", e.target.value)} /><LogisticsFieldError message={errors.addressLabel} /></div>
+                <div className="logistics-field"><label>Address Line 1 *</label><input required maxLength={250} className="logistics-input" aria-invalid={Boolean(errors.addressLine1)} value={addrForm.addressLine1} onChange={(e) => updateField("addressLine1", e.target.value)} /><LogisticsFieldError message={errors.addressLine1} /></div>
+                <div className="logistics-field"><label>City *</label><input required maxLength={100} className="logistics-input" aria-invalid={Boolean(errors.city)} value={addrForm.city} onChange={(e) => updateField("city", e.target.value)} /><LogisticsFieldError message={errors.city} /></div>
+                <div className="logistics-field"><label>State</label><input maxLength={100} className="logistics-input" value={addrForm.state || ""} onChange={(e) => updateField("state", e.target.value)} /></div>
+                <div className="logistics-field"><label>Postal Code</label><input maxLength={16} className="logistics-input" aria-invalid={Boolean(errors.postalCode)} value={addrForm.postalCode || ""} onChange={(e) => updateField("postalCode", e.target.value)} /><LogisticsFieldError message={errors.postalCode} /></div>
+                <div className="logistics-field"><label>Contact Phone</label><input type="tel" maxLength={20} className="logistics-input" aria-invalid={Boolean(errors.contactPhone)} value={addrForm.contactPhone || ""} onChange={(e) => updateField("contactPhone", e.target.value)} /><LogisticsFieldError message={errors.contactPhone} /></div>
+                <div className="logistics-field"><label>Latitude</label><input type="number" min={-90} max={90} step="0.000001" className="logistics-input" aria-invalid={Boolean(errors.latitude)} value={addrForm.latitude} onChange={(e) => updateField("latitude", e.target.value)} /><LogisticsFieldError message={errors.latitude} /></div>
+                <div className="logistics-field"><label>Longitude</label><input type="number" min={-180} max={180} step="0.000001" className="logistics-input" aria-invalid={Boolean(errors.longitude)} value={addrForm.longitude} onChange={(e) => updateField("longitude", e.target.value)} /><LogisticsFieldError message={errors.longitude} /></div>
               </div>
               <div className="logistics-toolbar" style={{ marginTop: "12px", marginBottom: 0 }}>
                 <div className="logistics-toolbar-group">
@@ -91,7 +108,7 @@ function CustomerAddressesModal({ customer, perms, onClose, onReload }) {
                 </div>
                 <div style={{ display: "flex", gap: "8px" }}>
                   {editingAddr && (
-                    <button type="button" className="logistics-btn logistics-btn-sm" onClick={() => { setEditingAddr(null); setAddrForm(EMPTY_ADDR); }}>Cancel Edit</button>
+                    <button type="button" className="logistics-btn logistics-btn-sm" onClick={() => { setEditingAddr(null); setErrors({}); setAddrForm(EMPTY_ADDR); }}>Cancel Edit</button>
                   )}
                   <button type="submit" className="logistics-btn logistics-btn-primary logistics-btn-sm" disabled={saving}>
                     {saving ? "Saving..." : editingAddr ? "Update Address" : "Add Address"}

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using EmployeeManagementSystem.Data;
 using EmployeeManagementSystem.DTOs.Logistics;
+using EmployeeManagementSystem.Helpers.Logistics;
 using EmployeeManagementSystem.Interfaces;
 using EmployeeManagementSystem.Interfaces.Logistics;
 using EmployeeManagementSystem.Models.Logistics;
@@ -47,6 +48,23 @@ namespace EmployeeManagementSystem.Services.Logistics
             UpdateLogisticsSettingsDto dto,
             ClaimsPrincipal? user = null)
         {
+            var docAlertDays = dto.ExpiryAlertDays1 ?? dto.DocumentExpiryAlertDays;
+            var maintAlertDays = dto.ExpiryAlertDays2 ?? dto.MaintenanceAlertDays;
+
+            LogisticsValidationHelper.ValidateIntRange(dto.LicenseExpiryAlertDays, "LicenseExpiryAlertDays", 1, 365);
+            LogisticsValidationHelper.ValidateIntRange(docAlertDays, "DocumentExpiryAlertDays", 1, 365);
+            LogisticsValidationHelper.ValidateIntRange(maintAlertDays, "MaintenanceAlertDays", 1, 365);
+            LogisticsValidationHelper.ValidateIntRange(dto.DefaultGeofenceRadiusMeters, "DefaultGeofenceRadiusMeters", 10, 100000);
+            LogisticsValidationHelper.ValidateCurrency(dto.DefaultCurrency, "DefaultCurrency");
+
+            var distUnit = (dto.DefaultDistanceUnit ?? "").Trim().ToUpperInvariant();
+            if (distUnit != "KM" && distUnit != "MI")
+                throw new InvalidOperationException("DefaultDistanceUnit must be KM or MI.");
+
+            var wtUnit = (dto.DefaultWeightUnit ?? "").Trim().ToUpperInvariant();
+            if (wtUnit != "KG" && wtUnit != "TON")
+                throw new InvalidOperationException("DefaultWeightUnit must be KG or TON.");
+
             var settings = await _context.LogisticsSettings
                 .FirstOrDefaultAsync(s => s.OrganizationId == organizationId);
 

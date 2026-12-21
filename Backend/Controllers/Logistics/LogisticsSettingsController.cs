@@ -42,9 +42,16 @@ namespace EmployeeManagementSystem.Controllers.Logistics
         public async Task<IActionResult> UpdateSettings([FromBody] UpdateLogisticsSettingsDto dto)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
-            var (orgId, actor) = await LogisticsTenantHelper.RequireTenantContextAsync(_context, User);
-            var updated = await _settingsService.UpdateSettingsAsync(orgId, actor, dto, User);
-            return Ok(updated);
+            try
+            {
+                var (orgId, actor) = await LogisticsTenantHelper.RequireTenantContextAsync(_context, User);
+                var updated = await _settingsService.UpdateSettingsAsync(orgId, actor, dto, User);
+                return Ok(updated);
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
 
         [HttpGet("number-sequences")]

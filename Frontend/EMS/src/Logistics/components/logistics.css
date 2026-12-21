@@ -237,6 +237,23 @@
   box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.14);
 }
 
+.logistics-input.is-invalid,
+.logistics-select.is-invalid,
+.logistics-textarea.is-invalid,
+.logistics-input[aria-invalid="true"],
+.logistics-select[aria-invalid="true"],
+.logistics-textarea[aria-invalid="true"] {
+  border-color: #dc2626;
+  background-color: rgba(254, 242, 242, 0.35);
+}
+
+.logistics-field-error {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #dc2626;
+  line-height: 1.3;
+}
+
 .logistics-checkbox-row {
   display: flex;
   align-items: center;

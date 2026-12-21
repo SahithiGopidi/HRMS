@@ -5,7 +5,10 @@ import { toastError, toastSuccess } from "../../components/common/Toast/toastSer
 import ConfirmActionModal from "../components/ConfirmActionModal";
 import LogisticsModal from "../components/LogisticsModal";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
+import LogisticsFieldError from "../components/LogisticsFieldError";
 import logisticsMastersService from "../services/logisticsMastersService";
+import { validateTaxChargeForm } from "../utils/logisticsValidation";
+import { getLogisticsErrorMessage } from "../services/logisticsHttp";
 
 const EMPTY_TAX = {
   code: "",
@@ -22,20 +25,39 @@ function TaxChargesTab({ items, perms, onReload }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_TAX);
+  const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const openModal = (row = null) => {
     setEditing(row);
+    setErrors({});
     setForm(row ? { ...EMPTY_TAX, ...row } : EMPTY_TAX);
     setModalOpen(true);
   };
 
+  const updateField = (field, value) => {
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
+    const validation = validateTaxChargeForm(form);
+    if (!validation.isValid) {
+      setErrors(validation.errors);
+      toastError(validation.firstError);
+      return;
+    }
+    setErrors({});
     setSaving(true);
     try {
-      const payload = { ...form, rateValue: Number(form.rateValue || 0) };
+      const payload = {
+        ...form,
+        code: form.code.trim().toUpperCase(),
+        name: form.name.trim(),
+        rateValue: Number(form.rateValue || 0),
+      };
       if (editing) {
         await logisticsMastersService.updateTaxCharge(editing.id, payload);
         toastSuccess("Tax/charge updated.");
@@ -46,7 +68,7 @@ function TaxChargesTab({ items, perms, onReload }) {
       setModalOpen(false);
       await onReload();
     } catch (err) {
-      toastError(err?.response?.data?.message || "Failed to save tax/charge.");
+      toastError(getLogisticsErrorMessage(err, "Failed to save tax/charge."));
     } finally {
       setSaving(false);
     }
@@ -105,18 +127,18 @@ function TaxChargesTab({ items, perms, onReload }) {
 
       <LogisticsModal open={modalOpen} busy={saving} onClose={() => setModalOpen(false)} modalStyle={{ maxWidth: "580px" }}>
         {({ requestClose }) => (
-          <form onSubmit={handleSave}>
+          <form noValidate onSubmit={handleSave}>
             <div className="logistics-modal-header">
               <h3 className="logistics-card-title">{editing ? "Edit Tax / Charge" : "Add Tax / Charge"}</h3>
               <button type="button" className="logistics-btn logistics-btn-sm" onClick={requestClose} disabled={saving}>Close</button>
             </div>
             <div className="logistics-modal-body">
               <div className="logistics-grid-2">
-                <div className="logistics-field"><label>Code *</label><input required className="logistics-input" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></div>
-                <div className="logistics-field"><label>Name *</label><input required className="logistics-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+                <div className="logistics-field"><label>Code *</label><input required maxLength={64} className="logistics-input" aria-invalid={Boolean(errors.code)} value={form.code} onChange={(e) => updateField("code", e.target.value)} /><LogisticsFieldError message={errors.code} /></div>
+                <div className="logistics-field"><label>Name *</label><input required maxLength={150} className="logistics-input" aria-invalid={Boolean(errors.name)} value={form.name} onChange={(e) => updateField("name", e.target.value)} /><LogisticsFieldError message={errors.name} /></div>
                 <div className="logistics-field">
                   <label>Charge Type</label>
-                  <select className="logistics-select" value={form.chargeType} onChange={(e) => setForm({ ...form, chargeType: e.target.value })}>
+                  <select className="logistics-select" value={form.chargeType} onChange={(e) => updateField("chargeType", e.target.value)}>
                     <option value="TAX">TAX</option>
                     <option value="SURCHARGE">SURCHARGE</option>
                     <option value="FUEL_SURCHARGE">FUEL_SURCHARGE</option>
@@ -128,15 +150,16 @@ function TaxChargesTab({ items, perms, onReload }) {
                 </div>
                 <div className="logistics-field">
                   <label>Calculation Mode</label>
-                  <select className="logistics-select" value={form.calculationMode} onChange={(e) => setForm({ ...form, calculationMode: e.target.value })}>
+                  <select className="logistics-select" aria-invalid={Boolean(errors.calculationMode)} value={form.calculationMode} onChange={(e) => updateField("calculationMode", e.target.value)}>
                     <option value="PERCENTAGE">PERCENTAGE</option>
                     <option value="FIXED">FIXED</option>
                   </select>
+                  <LogisticsFieldError message={errors.calculationMode} />
                 </div>
-                <div className="logistics-field"><label>Rate Value *</label><input required type="number" step="0.01" className="logistics-input" value={form.rateValue} onChange={(e) => setForm({ ...form, rateValue: e.target.value })} /></div>
-                <div className="logistics-field" style={{ justifyContent: "flex-end" }}><label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isActive)} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Active</label></div>
+                <div className="logistics-field"><label>Rate Value *</label><input required type="number" min={0} max={form.calculationMode === "PERCENTAGE" ? 100 : undefined} step="0.01" className="logistics-input" aria-invalid={Boolean(errors.rateValue)} value={form.rateValue} onChange={(e) => updateField("rateValue", e.target.value)} /><LogisticsFieldError message={errors.rateValue} /></div>
+                <div className="logistics-field" style={{ justifyContent: "flex-end" }}><label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isActive)} onChange={(e) => updateField("isActive", e.target.checked)} /> Active</label></div>
                 <div className="logistics-field" style={{ justifyContent: "flex-end" }}>
-                  <label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isDefault)} onChange={(e) => setForm({ ...form, isDefault: e.target.checked })} /> Apply by default on quotes</label>
+                  <label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isDefault)} onChange={(e) => updateField("isDefault", e.target.checked)} /> Apply by default on quotes</label>
                 </div>
               </div>
             </div>

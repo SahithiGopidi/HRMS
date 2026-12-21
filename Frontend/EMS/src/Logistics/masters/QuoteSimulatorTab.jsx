@@ -2,7 +2,10 @@ import React, { useState } from "react";
 import { FaCalculator } from "react-icons/fa";
 import EmptyState from "../../components/EmptyState";
 import { toastError, toastSuccess } from "../../components/common/Toast/toastService";
+import LogisticsFieldError from "../components/LogisticsFieldError";
 import logisticsMastersService from "../services/logisticsMastersService";
+import { validateQuoteRequest } from "../utils/logisticsValidation";
+import { getLogisticsErrorMessage } from "../services/logisticsHttp";
 
 function QuoteSimulatorTab({ customers, routes, vehicleTypes, categories, audits, perms, onReload }) {
   const [req, setReq] = useState({
@@ -17,10 +20,23 @@ function QuoteSimulatorTab({ customers, routes, vehicleTypes, categories, audits
     recordOverrideAudit: false,
   });
   const [quote, setQuote] = useState(null);
+  const [errors, setErrors] = useState({});
   const [calculating, setCalculating] = useState(false);
+
+  const updateReq = (field, value) => {
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setReq((prev) => ({ ...prev, [field]: value }));
+  };
 
   const handleCalculate = async (e) => {
     e.preventDefault();
+    const validation = validateQuoteRequest(req);
+    if (!validation.isValid) {
+      setErrors(validation.errors);
+      toastError(validation.firstError);
+      return;
+    }
+    setErrors({});
     setCalculating(true);
     try {
       const payload = {
@@ -31,7 +47,7 @@ function QuoteSimulatorTab({ customers, routes, vehicleTypes, categories, audits
         distanceKm: Number(req.distanceKm || 0),
         weightKg: Number(req.weightKg || 0),
         manualOverrideAmount: req.manualOverrideAmount === "" ? null : Number(req.manualOverrideAmount),
-        overrideReason: req.overrideReason || null,
+        overrideReason: req.overrideReason ? req.overrideReason.trim() : null,
         recordOverrideAudit: Boolean(req.manualOverrideAmount !== "" && req.recordOverrideAudit),
       };
       const res = await logisticsMastersService.calculateQuote(payload);
@@ -41,7 +57,7 @@ function QuoteSimulatorTab({ customers, routes, vehicleTypes, categories, audits
         await onReload();
       }
     } catch (err) {
-      toastError(err?.response?.data?.message || "Failed to calculate quote.");
+      toastError(getLogisticsErrorMessage(err, "Failed to calculate quote."));
     } finally {
       setCalculating(false);
     }
@@ -49,7 +65,7 @@ function QuoteSimulatorTab({ customers, routes, vehicleTypes, categories, audits
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
-      <form onSubmit={handleCalculate} className="logistics-card">
+      <form noValidate onSubmit={handleCalculate} className="logistics-card">
         <div className="logistics-card-header">
           <h2 className="logistics-card-title"><FaCalculator /> Quote Simulator</h2>
           <button type="submit" className="logistics-btn logistics-btn-primary" disabled={calculating}>
@@ -62,15 +78,15 @@ function QuoteSimulatorTab({ customers, routes, vehicleTypes, categories, audits
           <div className="logistics-field"><label>Route</label><select className="logistics-select" value={req.routeId} onChange={(e) => setReq({ ...req, routeId: e.target.value })}><option value="">-- Any --</option>{routes.map((r) => <option key={r.id} value={r.id}>{r.routeName}</option>)}</select></div>
           <div className="logistics-field"><label>Vehicle Type</label><select className="logistics-select" value={req.vehicleTypeId} onChange={(e) => setReq({ ...req, vehicleTypeId: e.target.value })}><option value="">-- Any --</option>{vehicleTypes.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></div>
           <div className="logistics-field"><label>Material Category</label><select className="logistics-select" value={req.materialCategoryId} onChange={(e) => setReq({ ...req, materialCategoryId: e.target.value })}><option value="">-- Any --</option>{categories.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div>
-          <div className="logistics-field"><label>Distance (KM)</label><input type="number" step="0.1" className="logistics-input" value={req.distanceKm} onChange={(e) => setReq({ ...req, distanceKm: e.target.value })} /></div>
-          <div className="logistics-field"><label>Weight (KG)</label><input type="number" step="0.1" className="logistics-input" value={req.weightKg} onChange={(e) => setReq({ ...req, weightKg: e.target.value })} /></div>
+          <div className="logistics-field"><label>Distance (KM) *</label><input type="number" min={0} step="0.1" className="logistics-input" aria-invalid={Boolean(errors.distanceKm)} value={req.distanceKm} onChange={(e) => updateReq("distanceKm", e.target.value)} /><LogisticsFieldError message={errors.distanceKm} /></div>
+          <div className="logistics-field"><label>Weight (KG) *</label><input type="number" min={0} step="0.1" className="logistics-input" aria-invalid={Boolean(errors.weightKg)} value={req.weightKg} onChange={(e) => updateReq("weightKg", e.target.value)} /><LogisticsFieldError message={errors.weightKg} /></div>
 
           {(perms.canEdit || perms.canApprove) && (
             <>
-              <div className="logistics-field"><label>Manual Override Amount (Optional)</label><input type="number" step="0.01" className="logistics-input" value={req.manualOverrideAmount} onChange={(e) => setReq({ ...req, manualOverrideAmount: e.target.value })} /></div>
-              <div className="logistics-field"><label>Override Reason</label><input className="logistics-input" value={req.overrideReason} onChange={(e) => setReq({ ...req, overrideReason: e.target.value })} /></div>
+              <div className="logistics-field"><label>Manual Override Amount (Optional)</label><input type="number" min={0} step="0.01" className="logistics-input" aria-invalid={Boolean(errors.manualOverrideAmount)} value={req.manualOverrideAmount} onChange={(e) => updateReq("manualOverrideAmount", e.target.value)} /><LogisticsFieldError message={errors.manualOverrideAmount} /></div>
+              <div className="logistics-field"><label>Override Reason{req.recordOverrideAudit ? " *" : ""}</label><input maxLength={500} className="logistics-input" aria-invalid={Boolean(errors.overrideReason)} value={req.overrideReason} onChange={(e) => updateReq("overrideReason", e.target.value)} /><LogisticsFieldError message={errors.overrideReason} /></div>
               <div className="logistics-field" style={{ justifyContent: "flex-end" }}>
-                <label className="logistics-checkbox-row"><input type="checkbox" checked={req.recordOverrideAudit} onChange={(e) => setReq({ ...req, recordOverrideAudit: e.target.checked })} /> Log Override Audit</label>
+                <label className="logistics-checkbox-row"><input type="checkbox" checked={req.recordOverrideAudit} onChange={(e) => updateReq("recordOverrideAudit", e.target.checked)} /> Log Override Audit</label>
               </div>
             </>
           )}

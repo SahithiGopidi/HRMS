@@ -234,6 +234,7 @@ namespace EmployeeManagementSystem.Controllers.Logistics
                 return Ok(await _basicMastersService.CreateCustomerAddressAsync(orgId, customerId, actor, dto, User));
             }
             catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+            catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
         }
 
         [HttpPut("customers/{customerId:int}/addresses/{addressId:int}")]
@@ -247,6 +248,7 @@ namespace EmployeeManagementSystem.Controllers.Logistics
                 return Ok(await _basicMastersService.UpdateCustomerAddressAsync(orgId, customerId, addressId, actor, dto, User));
             }
             catch (KeyNotFoundException ex) { return NotFound(new { message = ex.Message }); }
+            catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
         }
 
         [HttpDelete("customers/{customerId:int}/addresses/{addressId:int}")]

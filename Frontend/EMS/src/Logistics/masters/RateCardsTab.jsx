@@ -5,7 +5,10 @@ import { toastError, toastSuccess } from "../../components/common/Toast/toastSer
 import ConfirmActionModal from "../components/ConfirmActionModal";
 import LogisticsModal from "../components/LogisticsModal";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
+import LogisticsFieldError from "../components/LogisticsFieldError";
 import logisticsMastersService from "../services/logisticsMastersService";
+import { validateRateCardForm } from "../utils/logisticsValidation";
+import { getLogisticsErrorMessage } from "../services/logisticsHttp";
 
 const EMPTY_RC = {
   rateCardCode: "",
@@ -30,12 +33,14 @@ function RateCardsTab({ items, customers, routes, vehicleTypes, categories, perm
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_RC);
+  const [errors, setErrors] = useState({});
   const [errorMsg, setErrorMsg] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const openModal = (row = null) => {
     setErrorMsg("");
+    setErrors({});
     setEditing(row);
     setForm(
       row
@@ -55,7 +60,14 @@ function RateCardsTab({ items, customers, routes, vehicleTypes, categories, perm
     setModalOpen(true);
   };
 
+  const updateField = (field, value) => {
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setErrorMsg("");
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
   const addSlab = () => {
+    setErrors((prev) => ({ ...prev, slabs: undefined }));
     setForm((p) => ({
       ...p,
       slabs: [...p.slabs, { fromValue: 0, toValue: 1000, ratePerUnit: 0, fixedCharge: 0, unitType: "KG" }],
@@ -64,11 +76,22 @@ function RateCardsTab({ items, customers, routes, vehicleTypes, categories, perm
 
   const handleSave = async (e) => {
     e.preventDefault();
+    const validation = validateRateCardForm(form);
+    if (!validation.isValid) {
+      setErrors(validation.errors);
+      setErrorMsg(validation.firstError);
+      toastError(validation.firstError);
+      return;
+    }
+    setErrors({});
     setErrorMsg("");
     setSaving(true);
     try {
       const payload = {
         ...form,
+        rateCardCode: form.rateCardCode ? form.rateCardCode.trim().toUpperCase() : "",
+        rateCardName: form.rateCardName.trim(),
+        currency: String(form.currency || "INR").trim().toUpperCase(),
         customerId: form.customerId === "" ? null : Number(form.customerId),
         routeId: form.routeId === "" ? null : Number(form.routeId),
         vehicleTypeId: form.vehicleTypeId === "" ? null : Number(form.vehicleTypeId),
@@ -82,7 +105,7 @@ function RateCardsTab({ items, customers, routes, vehicleTypes, categories, perm
           fromValue: Number(s.fromValue),
           toValue: Number(s.toValue),
           ratePerUnit: Number(s.ratePerUnit),
-          fixedCharge: Number(s.fixedCharge),
+          fixedCharge: Number(s.fixedCharge || 0),
         })),
       };
       if (editing) {
@@ -95,7 +118,7 @@ function RateCardsTab({ items, customers, routes, vehicleTypes, categories, perm
       setModalOpen(false);
       await onReload();
     } catch (err) {
-      const msg = err?.response?.data?.message || "Failed to save rate card.";
+      const msg = getLogisticsErrorMessage(err, "Failed to save rate card.");
       setErrorMsg(msg);
       toastError(msg);
     } finally {
@@ -160,7 +183,7 @@ function RateCardsTab({ items, customers, routes, vehicleTypes, categories, perm
 
       <LogisticsModal open={modalOpen} busy={saving} onClose={() => setModalOpen(false)}>
         {({ requestClose }) => (
-          <form onSubmit={handleSave}>
+          <form noValidate onSubmit={handleSave}>
             <div className="logistics-modal-header">
               <h3 className="logistics-card-title">{editing ? "Edit Rate Card" : "Add Rate Card"}</h3>
               <button type="button" className="logistics-btn logistics-btn-sm" onClick={requestClose} disabled={saving}>Close</button>
@@ -168,25 +191,27 @@ function RateCardsTab({ items, customers, routes, vehicleTypes, categories, perm
             <div className="logistics-modal-body">
               {errorMsg && <div className="logistics-error-box">{errorMsg}</div>}
               <div className="logistics-grid-2">
-                <div className="logistics-field"><label>Rate Card Code (blank = auto RC)</label><input className="logistics-input" value={form.rateCardCode || ""} onChange={(e) => setForm({ ...form, rateCardCode: e.target.value })} /></div>
-                <div className="logistics-field"><label>Rate Card Name *</label><input required className="logistics-input" value={form.rateCardName} onChange={(e) => setForm({ ...form, rateCardName: e.target.value })} /></div>
-                <div className="logistics-field"><label>Pricing Model</label><select className="logistics-select" value={form.pricingModel} onChange={(e) => setForm({ ...form, pricingModel: e.target.value })}><option value="PER_KM">PER_KM</option><option value="PER_KG">PER_KG</option><option value="FLAT">FLAT</option><option value="SLAB_WEIGHT">SLAB_WEIGHT</option><option value="SLAB_DISTANCE">SLAB_DISTANCE</option></select></div>
-                <div className="logistics-field"><label>Base Rate ({form.currency})</label><input type="number" step="0.01" className="logistics-input" value={form.baseRate} onChange={(e) => setForm({ ...form, baseRate: e.target.value })} /></div>
-                <div className="logistics-field"><label>Minimum Charge</label><input type="number" step="0.01" className="logistics-input" value={form.minimumCharge} onChange={(e) => setForm({ ...form, minimumCharge: e.target.value })} /></div>
-                <div className="logistics-field"><label>Priority</label><input type="number" min={1} className="logistics-input" value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} /></div>
-                <div className="logistics-field"><label>Customer (Optional)</label><select className="logistics-select" value={form.customerId} onChange={(e) => setForm({ ...form, customerId: e.target.value })}><option value="">-- Any Customer --</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.customerName}</option>)}</select></div>
-                <div className="logistics-field"><label>Route (Optional)</label><select className="logistics-select" value={form.routeId} onChange={(e) => setForm({ ...form, routeId: e.target.value })}><option value="">-- Any Route --</option>{routes.map((r) => <option key={r.id} value={r.id}>{r.routeName}</option>)}</select></div>
-                <div className="logistics-field"><label>Vehicle Type (Optional)</label><select className="logistics-select" value={form.vehicleTypeId} onChange={(e) => setForm({ ...form, vehicleTypeId: e.target.value })}><option value="">-- Any Vehicle Type --</option>{vehicleTypes.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></div>
-                <div className="logistics-field"><label>Material Category (Optional)</label><select className="logistics-select" value={form.materialCategoryId} onChange={(e) => setForm({ ...form, materialCategoryId: e.target.value })}><option value="">-- Any Material --</option>{categories.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div>
-                <div className="logistics-field" style={{ justifyContent: "flex-end" }}><label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isActive)} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Active Rate Card</label></div>
-                <div className="logistics-field"><label>Effective From *</label><input required type="date" className="logistics-input" value={form.effectiveFrom} onChange={(e) => setForm({ ...form, effectiveFrom: e.target.value })} /></div>
-                <div className="logistics-field"><label>Effective To (Optional)</label><input type="date" className="logistics-input" value={form.effectiveTo} onChange={(e) => setForm({ ...form, effectiveTo: e.target.value })} /></div>
+                <div className="logistics-field"><label>Rate Card Code (blank = auto RC)</label><input maxLength={64} className="logistics-input" aria-invalid={Boolean(errors.rateCardCode)} value={form.rateCardCode || ""} onChange={(e) => updateField("rateCardCode", e.target.value)} /><LogisticsFieldError message={errors.rateCardCode} /></div>
+                <div className="logistics-field"><label>Rate Card Name *</label><input required maxLength={200} className="logistics-input" aria-invalid={Boolean(errors.rateCardName)} value={form.rateCardName} onChange={(e) => updateField("rateCardName", e.target.value)} /><LogisticsFieldError message={errors.rateCardName} /></div>
+                <div className="logistics-field"><label>Pricing Model</label><select className="logistics-select" aria-invalid={Boolean(errors.pricingModel)} value={form.pricingModel} onChange={(e) => updateField("pricingModel", e.target.value)}><option value="PER_KM">PER_KM</option><option value="PER_KG">PER_KG</option><option value="FLAT">FLAT</option><option value="SLAB_WEIGHT">SLAB_WEIGHT</option><option value="SLAB_DISTANCE">SLAB_DISTANCE</option></select><LogisticsFieldError message={errors.pricingModel} /></div>
+                <div className="logistics-field"><label>Base Rate ({form.currency}) *</label><input type="number" min={0} step="0.01" required className="logistics-input" aria-invalid={Boolean(errors.baseRate)} value={form.baseRate} onChange={(e) => updateField("baseRate", e.target.value)} /><LogisticsFieldError message={errors.baseRate} /></div>
+                <div className="logistics-field"><label>Minimum Charge *</label><input type="number" min={0} step="0.01" required className="logistics-input" aria-invalid={Boolean(errors.minimumCharge)} value={form.minimumCharge} onChange={(e) => updateField("minimumCharge", e.target.value)} /><LogisticsFieldError message={errors.minimumCharge} /></div>
+                <div className="logistics-field"><label>Priority *</label><input type="number" min={1} max={1000} required className="logistics-input" aria-invalid={Boolean(errors.priority)} value={form.priority} onChange={(e) => updateField("priority", e.target.value)} /><LogisticsFieldError message={errors.priority} /></div>
+                <div className="logistics-field"><label>Customer (Optional)</label><select className="logistics-select" value={form.customerId} onChange={(e) => updateField("customerId", e.target.value)}><option value="">-- Any Customer --</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.customerName}</option>)}</select></div>
+                <div className="logistics-field"><label>Route (Optional)</label><select className="logistics-select" value={form.routeId} onChange={(e) => updateField("routeId", e.target.value)}><option value="">-- Any Route --</option>{routes.map((r) => <option key={r.id} value={r.id}>{r.routeName}</option>)}</select></div>
+                <div className="logistics-field"><label>Vehicle Type (Optional)</label><select className="logistics-select" value={form.vehicleTypeId} onChange={(e) => updateField("vehicleTypeId", e.target.value)}><option value="">-- Any Vehicle Type --</option>{vehicleTypes.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></div>
+                <div className="logistics-field"><label>Material Category (Optional)</label><select className="logistics-select" value={form.materialCategoryId} onChange={(e) => updateField("materialCategoryId", e.target.value)}><option value="">-- Any Material --</option>{categories.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div>
+                <div className="logistics-field"><label>Currency (ISO) *</label><input required maxLength={3} className="logistics-input" aria-invalid={Boolean(errors.currency)} value={form.currency} onChange={(e) => updateField("currency", e.target.value.toUpperCase())} /><LogisticsFieldError message={errors.currency} /></div>
+                <div className="logistics-field" style={{ justifyContent: "flex-end" }}><label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isActive)} onChange={(e) => updateField("isActive", e.target.checked)} /> Active Rate Card</label></div>
+                <div className="logistics-field"><label>Effective From *</label><input required type="date" className="logistics-input" aria-invalid={Boolean(errors.effectiveFrom)} value={form.effectiveFrom} onChange={(e) => updateField("effectiveFrom", e.target.value)} /><LogisticsFieldError message={errors.effectiveFrom} /></div>
+                <div className="logistics-field"><label>Effective To (Optional)</label><input type="date" className="logistics-input" aria-invalid={Boolean(errors.effectiveTo)} value={form.effectiveTo} onChange={(e) => updateField("effectiveTo", e.target.value)} /><LogisticsFieldError message={errors.effectiveTo} /></div>
               </div>
 
               <div className="logistics-toolbar" style={{ marginTop: "14px" }}>
                 <strong>Rate Slabs (Non-overlapping From → To ranges)</strong>
                 <button type="button" className="logistics-btn logistics-btn-sm" onClick={addSlab}><FaPlus /> Add Slab</button>
               </div>
+              {errors.slabs && <div className="logistics-error-box">{errors.slabs}</div>}
               {(form.slabs || []).map((slab, idx) => (
                 <div key={idx} className="logistics-grid-4" style={{ marginBottom: "8px", alignItems: "end", padding: "8px", background: "var(--bg-subtle, #f8fafc)", borderRadius: "8px" }}>
                   <div className="logistics-field"><label>From → To</label><div style={{ display: "flex", gap: "4px" }}><input type="number" step="0.01" className="logistics-input" value={slab.fromValue} onChange={(e) => setForm((p) => ({ ...p, slabs: p.slabs.map((x, i) => i === idx ? { ...x, fromValue: e.target.value } : x) }))} /><input type="number" step="0.01" className="logistics-input" value={slab.toValue} onChange={(e) => setForm((p) => ({ ...p, slabs: p.slabs.map((x, i) => i === idx ? { ...x, toValue: e.target.value } : x) }))} /></div></div>

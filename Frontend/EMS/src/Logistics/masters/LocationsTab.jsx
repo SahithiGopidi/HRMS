@@ -5,7 +5,10 @@ import { toastError, toastSuccess } from "../../components/common/Toast/toastSer
 import ConfirmActionModal from "../components/ConfirmActionModal";
 import LogisticsModal from "../components/LogisticsModal";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
+import LogisticsFieldError from "../components/LogisticsFieldError";
 import logisticsMastersService from "../services/logisticsMastersService";
+import { validateGeofenceProbeForm, validateLocationForm } from "../utils/logisticsValidation";
+import { getLogisticsErrorMessage } from "../services/logisticsHttp";
 
 const EMPTY_LOC = {
   locationCode: "",
@@ -29,29 +32,42 @@ function LocationsTab({ items, branches, perms, onReload }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_LOC);
+  const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const [geoModal, setGeoModal] = useState(null);
   const [probeCoords, setProbeCoords] = useState({ latitude: "", longitude: "" });
+  const [probeErrors, setProbeErrors] = useState({});
   const [geoResult, setGeoResult] = useState(null);
 
   const openModal = (row = null) => {
     setEditing(row);
+    setErrors({});
     setForm(row ? { ...EMPTY_LOC, ...row, branchId: row.branchId ?? "", latitude: row.latitude ?? "", longitude: row.longitude ?? "" } : EMPTY_LOC);
     setModalOpen(true);
   };
 
+  const updateField = (field, value) => {
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!form.locationName.trim()) {
-      toastError("Location name is required.");
+    const validation = validateLocationForm(form);
+    if (!validation.isValid) {
+      setErrors(validation.errors);
+      toastError(validation.firstError);
       return;
     }
+    setErrors({});
     setSaving(true);
     try {
       const payload = {
         ...form,
+        locationCode: form.locationCode ? form.locationCode.trim().toUpperCase() : "",
+        locationName: form.locationName.trim(),
         branchId: form.branchId === "" ? null : Number(form.branchId),
         latitude: form.latitude === "" ? null : Number(form.latitude),
         longitude: form.longitude === "" ? null : Number(form.longitude),
@@ -67,7 +83,7 @@ function LocationsTab({ items, branches, perms, onReload }) {
       setModalOpen(false);
       await onReload();
     } catch (err) {
-      toastError(err?.response?.data?.message || "Failed to save location.");
+      toastError(getLogisticsErrorMessage(err, "Failed to save location."));
     } finally {
       setSaving(false);
     }
@@ -76,6 +92,13 @@ function LocationsTab({ items, branches, perms, onReload }) {
   const handleTestGeofence = async (e) => {
     e.preventDefault();
     if (!geoModal) return;
+    const validation = validateGeofenceProbeForm({ locationId: geoModal.id, ...probeCoords });
+    if (!validation.isValid) {
+      setProbeErrors(validation.errors);
+      toastError(validation.firstError);
+      return;
+    }
+    setProbeErrors({});
     try {
       const res = await logisticsMastersService.checkGeofence(geoModal.id, {
         latitude: Number(probeCoords.latitude),
@@ -83,7 +106,7 @@ function LocationsTab({ items, branches, perms, onReload }) {
       });
       setGeoResult(res);
     } catch (err) {
-      toastError(err?.response?.data?.message || "Geofence check failed.");
+      toastError(getLogisticsErrorMessage(err, "Geofence check failed."));
     }
   };
 
@@ -152,18 +175,18 @@ function LocationsTab({ items, branches, perms, onReload }) {
 
       <LogisticsModal open={modalOpen} busy={saving} onClose={() => setModalOpen(false)}>
         {({ requestClose }) => (
-          <form onSubmit={handleSave}>
+          <form noValidate onSubmit={handleSave}>
             <div className="logistics-modal-header">
               <h3 className="logistics-card-title">{editing ? "Edit Location" : "Add Location"}</h3>
               <button type="button" className="logistics-btn logistics-btn-sm" onClick={requestClose} disabled={saving}>Close</button>
             </div>
             <div className="logistics-modal-body">
               <div className="logistics-grid-2">
-                <div className="logistics-field"><label>Location Code (blank = auto LOC)</label><input className="logistics-input" value={form.locationCode || ""} onChange={(e) => setForm({ ...form, locationCode: e.target.value })} /></div>
-                <div className="logistics-field"><label>Location Name *</label><input required className="logistics-input" value={form.locationName} onChange={(e) => setForm({ ...form, locationName: e.target.value })} /></div>
+                <div className="logistics-field"><label>Location Code (blank = auto LOC)</label><input maxLength={64} className="logistics-input" aria-invalid={Boolean(errors.locationCode)} value={form.locationCode || ""} onChange={(e) => updateField("locationCode", e.target.value)} /><LogisticsFieldError message={errors.locationCode} /></div>
+                <div className="logistics-field"><label>Location Name *</label><input required maxLength={200} className="logistics-input" aria-invalid={Boolean(errors.locationName)} value={form.locationName} onChange={(e) => updateField("locationName", e.target.value)} /><LogisticsFieldError message={errors.locationName} /></div>
                 <div className="logistics-field">
                   <label>Location Type</label>
-                  <select className="logistics-select" value={form.locationType} onChange={(e) => setForm({ ...form, locationType: e.target.value })}>
+                  <select className="logistics-select" aria-invalid={Boolean(errors.locationType)} value={form.locationType} onChange={(e) => updateField("locationType", e.target.value)}>
                     <option value="HUB">HUB</option>
                     <option value="WAREHOUSE">WAREHOUSE</option>
                     <option value="BRANCH">BRANCH</option>
@@ -171,19 +194,21 @@ function LocationsTab({ items, branches, perms, onReload }) {
                     <option value="PORT">PORT</option>
                     <option value="CUSTOMER_SITE">CUSTOMER_SITE</option>
                   </select>
+                  <LogisticsFieldError message={errors.locationType} />
                 </div>
                 <div className="logistics-field">
                   <label>Link EMS Branch (Optional)</label>
-                  <select className="logistics-select" value={form.branchId} onChange={(e) => setForm({ ...form, branchId: e.target.value })}>
+                  <select className="logistics-select" value={form.branchId} onChange={(e) => updateField("branchId", e.target.value)}>
                     <option value="">-- None --</option>
                     {branches.map((b) => <option key={b.id} value={b.id}>{b.branchName}</option>)}
                   </select>
                 </div>
-                <div className="logistics-field"><label>City</label><input className="logistics-input" value={form.city || ""} onChange={(e) => setForm({ ...form, city: e.target.value })} /></div>
-                <div className="logistics-field"><label>Geofence Radius (m)</label><input type="number" min={10} className="logistics-input" value={form.geofenceRadiusMeters} onChange={(e) => setForm({ ...form, geofenceRadiusMeters: e.target.value })} /></div>
-                <div className="logistics-field" style={{ justifyContent: "flex-end" }}><label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isActive)} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Active</label></div>
-                <div className="logistics-field"><label>Latitude</label><input type="number" step="0.000001" className="logistics-input" value={form.latitude} onChange={(e) => setForm({ ...form, latitude: e.target.value })} /></div>
-                <div className="logistics-field"><label>Longitude</label><input type="number" step="0.000001" className="logistics-input" value={form.longitude} onChange={(e) => setForm({ ...form, longitude: e.target.value })} /></div>
+                <div className="logistics-field"><label>City</label><input maxLength={100} className="logistics-input" value={form.city || ""} onChange={(e) => updateField("city", e.target.value)} /></div>
+                <div className="logistics-field"><label>Geofence Radius (m) *</label><input type="number" min={10} max={100000} required className="logistics-input" aria-invalid={Boolean(errors.geofenceRadiusMeters)} value={form.geofenceRadiusMeters} onChange={(e) => updateField("geofenceRadiusMeters", e.target.value)} /><LogisticsFieldError message={errors.geofenceRadiusMeters} /></div>
+                <div className="logistics-field"><label>Contact Phone</label><input type="tel" maxLength={20} className="logistics-input" aria-invalid={Boolean(errors.contactPhone)} value={form.contactPhone || ""} onChange={(e) => updateField("contactPhone", e.target.value)} /><LogisticsFieldError message={errors.contactPhone} /></div>
+                <div className="logistics-field" style={{ justifyContent: "flex-end" }}><label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(form.isActive)} onChange={(e) => updateField("isActive", e.target.checked)} /> Active</label></div>
+                <div className="logistics-field"><label>Latitude</label><input type="number" min={-90} max={90} step="0.000001" className="logistics-input" aria-invalid={Boolean(errors.latitude)} value={form.latitude} onChange={(e) => updateField("latitude", e.target.value)} /><LogisticsFieldError message={errors.latitude} /></div>
+                <div className="logistics-field"><label>Longitude</label><input type="number" min={-180} max={180} step="0.000001" className="logistics-input" aria-invalid={Boolean(errors.longitude)} value={form.longitude} onChange={(e) => updateField("longitude", e.target.value)} /><LogisticsFieldError message={errors.longitude} /></div>
               </div>
             </div>
             <div className="logistics-modal-footer">
@@ -196,15 +221,15 @@ function LocationsTab({ items, branches, perms, onReload }) {
 
       <LogisticsModal open={Boolean(geoModal)} onClose={() => setGeoModal(null)} modalStyle={{ maxWidth: "480px" }} trackFormDirty={false}>
         {({ requestClose }) => geoModal && (
-          <form onSubmit={handleTestGeofence}>
+          <form noValidate onSubmit={handleTestGeofence}>
             <div className="logistics-modal-header">
               <h3 className="logistics-card-title">Test Geofence: {geoModal.locationName}</h3>
               <button type="button" className="logistics-btn logistics-btn-sm" onClick={requestClose}>Close</button>
             </div>
             <div className="logistics-modal-body">
               <div className="logistics-grid-2">
-                <div className="logistics-field"><label>Probe Latitude *</label><input required type="number" step="0.000001" className="logistics-input" value={probeCoords.latitude} onChange={(e) => setProbeCoords({ ...probeCoords, latitude: e.target.value })} /></div>
-                <div className="logistics-field"><label>Probe Longitude *</label><input required type="number" step="0.000001" className="logistics-input" value={probeCoords.longitude} onChange={(e) => setProbeCoords({ ...probeCoords, longitude: e.target.value })} /></div>
+                <div className="logistics-field"><label>Probe Latitude *</label><input required type="number" min={-90} max={90} step="0.000001" className="logistics-input" aria-invalid={Boolean(probeErrors.latitude)} value={probeCoords.latitude} onChange={(e) => { setProbeErrors((p) => ({ ...p, latitude: undefined })); setProbeCoords({ ...probeCoords, latitude: e.target.value }); }} /><LogisticsFieldError message={probeErrors.latitude} /></div>
+                <div className="logistics-field"><label>Probe Longitude *</label><input required type="number" min={-180} max={180} step="0.000001" className="logistics-input" aria-invalid={Boolean(probeErrors.longitude)} value={probeCoords.longitude} onChange={(e) => { setProbeErrors((p) => ({ ...p, longitude: undefined })); setProbeCoords({ ...probeCoords, longitude: e.target.value }); }} /><LogisticsFieldError message={probeErrors.longitude} /></div>
               </div>
               {geoResult && (
                 <div style={{ marginTop: "14px", padding: "12px", borderRadius: "10px", background: "var(--bg-subtle, #f8fafc)", border: "1px solid var(--border-soft, #e2e8f0)" }}>

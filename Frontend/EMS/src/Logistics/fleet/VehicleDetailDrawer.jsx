@@ -168,6 +168,7 @@ function VehicleDetailDrawer({ vehicle, perms, onClose, onReloadFleet }) {
             {tab === "fuel" && (
               <FuelLogsTab
                 vehicleId={vehicle.id}
+                currentOdometerKm={vehicle.odometerKm || 0}
                 fuelLogs={fuelLogs}
                 perms={perms}
                 onReload={async () => {

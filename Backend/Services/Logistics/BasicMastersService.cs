@@ -46,8 +46,10 @@ namespace EmployeeManagementSystem.Services.Logistics
         public async Task<VehicleTypeDto> CreateVehicleTypeAsync(int organizationId, string actor, SaveVehicleTypeDto dto, ClaimsPrincipal? user = null)
         {
             var code = LogisticsTenantHelper.NormalizeCode(dto.TypeCode ?? dto.Code);
-            if (string.IsNullOrWhiteSpace(code))
-                throw new InvalidOperationException("TypeCode is required.");
+            LogisticsValidationHelper.ValidateCode(code, "TypeCode", required: true);
+            LogisticsValidationHelper.ValidatePositive(dto.CapacityKg, "CapacityKg", 500000m);
+            LogisticsValidationHelper.ValidateNonNegative(dto.CapacityVolumeCbm, "CapacityVolumeCbm", 100000m);
+            LogisticsValidationHelper.ValidateIntRange(dto.AxleCount, "AxleCount", 1, 32);
 
             if (await _context.LogisticsVehicleTypes.AnyAsync(x => x.OrganizationId == organizationId && !x.IsDeleted && x.TypeCode == code))
                 throw new InvalidOperationException($"Vehicle type code '{code}' already exists.");
@@ -90,6 +92,10 @@ namespace EmployeeManagementSystem.Services.Logistics
                 ?? throw new KeyNotFoundException("Vehicle type not found.");
 
             var code = LogisticsTenantHelper.NormalizeCode(dto.TypeCode ?? dto.Code ?? entity.TypeCode);
+            LogisticsValidationHelper.ValidateCode(code, "TypeCode", required: true);
+            LogisticsValidationHelper.ValidatePositive(dto.CapacityKg, "CapacityKg", 500000m);
+            LogisticsValidationHelper.ValidateNonNegative(dto.CapacityVolumeCbm, "CapacityVolumeCbm", 100000m);
+            LogisticsValidationHelper.ValidateIntRange(dto.AxleCount, "AxleCount", 1, 32);
             if (await _context.LogisticsVehicleTypes.AnyAsync(x => x.OrganizationId == organizationId && !x.IsDeleted && x.Id != id && x.TypeCode == code))
                 throw new InvalidOperationException($"Vehicle type code '{code}' already exists.");
 
@@ -153,8 +159,7 @@ namespace EmployeeManagementSystem.Services.Logistics
         public async Task<MaterialCategoryDto> CreateMaterialCategoryAsync(int organizationId, string actor, SaveMaterialCategoryDto dto, ClaimsPrincipal? user = null)
         {
             var code = LogisticsTenantHelper.NormalizeCode(dto.CategoryCode ?? dto.Code);
-            if (string.IsNullOrWhiteSpace(code))
-                throw new InvalidOperationException("CategoryCode is required.");
+            LogisticsValidationHelper.ValidateCode(code, "CategoryCode", required: true);
 
             if (await _context.LogisticsMaterialCategories.AnyAsync(x => x.OrganizationId == organizationId && !x.IsDeleted && x.CategoryCode == code))
                 throw new InvalidOperationException($"Material category code '{code}' already exists.");
@@ -193,6 +198,7 @@ namespace EmployeeManagementSystem.Services.Logistics
                 ?? throw new KeyNotFoundException("Material category not found.");
 
             var code = LogisticsTenantHelper.NormalizeCode(dto.CategoryCode ?? dto.Code ?? entity.CategoryCode);
+            LogisticsValidationHelper.ValidateCode(code, "CategoryCode", required: true);
             if (await _context.LogisticsMaterialCategories.AnyAsync(x => x.OrganizationId == organizationId && !x.IsDeleted && x.Id != id && x.CategoryCode == code))
                 throw new InvalidOperationException($"Material category code '{code}' already exists.");
 
@@ -256,6 +262,7 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<CustomerDto> CreateCustomerAsync(int organizationId, string actor, SaveCustomerDto dto, ClaimsPrincipal? user = null)
         {
+            ValidateCustomerFields(dto);
             var code = string.IsNullOrWhiteSpace(dto.CustomerCode)
                 ? await _sequenceService.GenerateNextCodeAsync(organizationId, "CUST", actor, "CUST-")
                 : LogisticsTenantHelper.NormalizeCode(dto.CustomerCode);
@@ -296,6 +303,7 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<CustomerDto> UpdateCustomerAsync(int organizationId, int id, string actor, SaveCustomerDto dto, ClaimsPrincipal? user = null)
         {
+            ValidateCustomerFields(dto);
             var entity = await _context.LogisticsCustomers
                 .Include(x => x.Addresses.Where(a => !a.IsDeleted))
                 .FirstOrDefaultAsync(x => x.OrganizationId == organizationId && x.Id == id && !x.IsDeleted)
@@ -363,6 +371,7 @@ namespace EmployeeManagementSystem.Services.Logistics
         public async Task<CustomerAddressDto> CreateCustomerAddressAsync(int organizationId, int customerId, string actor, SaveCustomerAddressDto dto, ClaimsPrincipal? user = null)
         {
             await EnsureCustomerExistsAsync(organizationId, customerId);
+            ValidateAddressFields(dto);
             await ClearDefaultFlagsIfNeededAsync(organizationId, customerId, null, dto.IsDefaultPickup, dto.IsDefaultDrop);
 
             var address = new LogisticsCustomerAddress
@@ -402,6 +411,7 @@ namespace EmployeeManagementSystem.Services.Logistics
         public async Task<CustomerAddressDto> UpdateCustomerAddressAsync(int organizationId, int customerId, int addressId, string actor, SaveCustomerAddressDto dto, ClaimsPrincipal? user = null)
         {
             await EnsureCustomerExistsAsync(organizationId, customerId);
+            ValidateAddressFields(dto);
 
             var address = await _context.LogisticsCustomerAddresses
                 .FirstOrDefaultAsync(a => a.OrganizationId == organizationId && a.CustomerId == customerId && a.Id == addressId && !a.IsDeleted)
@@ -451,6 +461,21 @@ namespace EmployeeManagementSystem.Services.Logistics
 
             await _auditLogService.LogDeleteAsync("LogisticsMasters", nameof(LogisticsCustomerAddress), address.Id.ToString(),
                 $"Deleted address '{address.AddressLabel}'", MapAddress(address), user: user);
+        }
+
+        private static void ValidateCustomerFields(SaveCustomerDto dto)
+        {
+            LogisticsValidationHelper.ValidateCode(dto.CustomerCode, "CustomerCode", required: false);
+            LogisticsValidationHelper.ValidateEmail(dto.Email, "Email");
+            LogisticsValidationHelper.ValidatePhone(dto.Phone, "Phone");
+            LogisticsValidationHelper.ValidateNonNegative(dto.CreditLimit, "CreditLimit", 1000000000m);
+            LogisticsValidationHelper.ValidateIntRange(dto.PaymentTermsDays, "PaymentTermsDays", 0, 3650);
+        }
+
+        private static void ValidateAddressFields(SaveCustomerAddressDto dto)
+        {
+            LogisticsValidationHelper.ValidatePhone(dto.ContactPhone, "ContactPhone");
+            LogisticsValidationHelper.ValidateLatLngPair(dto.Latitude, dto.Longitude, required: false);
         }
 
         private async Task EnsureCustomerExistsAsync(int organizationId, int customerId)

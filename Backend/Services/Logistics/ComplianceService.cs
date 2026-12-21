@@ -47,6 +47,8 @@ namespace EmployeeManagementSystem.Services.Logistics
         public async Task<InspectionTemplateDto> CreateTemplateAsync(int organizationId, string actor, SaveInspectionTemplateDto dto, ClaimsPrincipal? user = null)
         {
             var code = LogisticsTenantHelper.NormalizeCode(dto.TemplateCode);
+            LogisticsValidationHelper.ValidateCode(code, "TemplateCode", required: true);
+            LogisticsValidationHelper.ValidateNonEmptyJsonArray(dto.ChecklistItemsJson, "ChecklistItemsJson");
             if (await _context.LogisticsInspectionTemplates.AnyAsync(t => t.OrganizationId == organizationId && !t.IsDeleted && t.TemplateCode == code))
                 throw new InvalidOperationException($"Template code '{code}' already exists.");
 
@@ -91,6 +93,8 @@ namespace EmployeeManagementSystem.Services.Logistics
                 ?? throw new KeyNotFoundException("Inspection template not found.");
 
             var code = LogisticsTenantHelper.NormalizeCode(dto.TemplateCode);
+            LogisticsValidationHelper.ValidateCode(code, "TemplateCode", required: true);
+            LogisticsValidationHelper.ValidateNonEmptyJsonArray(dto.ChecklistItemsJson, "ChecklistItemsJson");
             if (await _context.LogisticsInspectionTemplates.AnyAsync(t => t.OrganizationId == organizationId && !t.IsDeleted && t.Id != id && t.TemplateCode == code))
                 throw new InvalidOperationException($"Template code '{code}' already exists.");
 
@@ -153,6 +157,7 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<VehicleInspectionDto> CreateInspectionAsync(int organizationId, string actor, CreateVehicleInspectionDto dto, ClaimsPrincipal? user = null)
         {
+            LogisticsValidationHelper.ValidateNonNegative(dto.OdometerKm, "OdometerKm", 10000000m);
             var vehicle = await _context.LogisticsVehicles
                 .FirstOrDefaultAsync(v => v.OrganizationId == organizationId && v.Id == dto.VehicleId && !v.IsDeleted)
                 ?? throw new KeyNotFoundException("Vehicle not found.");
@@ -219,6 +224,7 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<VehicleInspectionDto> UpdateInspectionAsync(int organizationId, int id, string actor, CreateVehicleInspectionDto dto, ClaimsPrincipal? user = null)
         {
+            LogisticsValidationHelper.ValidateNonNegative(dto.OdometerKm, "OdometerKm", 10000000m);
             var entity = await _context.LogisticsVehicleInspections
                 .FirstOrDefaultAsync(i => i.OrganizationId == organizationId && i.Id == id && !i.IsDeleted)
                 ?? throw new KeyNotFoundException("Inspection record not found.");
@@ -336,6 +342,9 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<IncidentDto> CreateIncidentAsync(int organizationId, string actor, SaveIncidentDto dto, ClaimsPrincipal? user = null)
         {
+            if (string.IsNullOrWhiteSpace(dto.Description) || dto.Description.Trim().Length < 5)
+                throw new InvalidOperationException("Incident description must be at least 5 characters.");
+
             var code = await _sequenceService.GenerateNextCodeAsync(organizationId, "INC", actor, "INC-");
             var entity = new LogisticsIncident
             {
@@ -370,6 +379,9 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<IncidentDto> UpdateIncidentAsync(int organizationId, int id, string actor, SaveIncidentDto dto, ClaimsPrincipal? user = null)
         {
+            if (string.IsNullOrWhiteSpace(dto.Description) || dto.Description.Trim().Length < 5)
+                throw new InvalidOperationException("Incident description must be at least 5 characters.");
+
             var entity = await _context.LogisticsIncidents
                 .FirstOrDefaultAsync(i => i.OrganizationId == organizationId && i.Id == id && !i.IsDeleted)
                 ?? throw new KeyNotFoundException("Incident not found.");
@@ -487,6 +499,9 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<InsuranceClaimDto> CreateClaimAsync(int organizationId, string actor, SaveInsuranceClaimDto dto, ClaimsPrincipal? user = null)
         {
+            LogisticsValidationHelper.ValidatePositive(dto.ClaimAmount, "ClaimAmount", 100000000m);
+            LogisticsValidationHelper.ValidateNonNegative(dto.ApprovedAmount, "ApprovedAmount", 100000000m);
+
             var vehicleExists = await _context.LogisticsVehicles
                 .AnyAsync(v => v.OrganizationId == organizationId && v.Id == dto.VehicleId && !v.IsDeleted);
             if (!vehicleExists) throw new KeyNotFoundException("Vehicle not found.");
@@ -524,6 +539,9 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<InsuranceClaimDto> UpdateClaimAsync(int organizationId, int id, string actor, SaveInsuranceClaimDto dto, ClaimsPrincipal? user = null)
         {
+            LogisticsValidationHelper.ValidatePositive(dto.ClaimAmount, "ClaimAmount", 100000000m);
+            LogisticsValidationHelper.ValidateNonNegative(dto.ApprovedAmount, "ApprovedAmount", 100000000m);
+
             var entity = await _context.LogisticsInsuranceClaims
                 .FirstOrDefaultAsync(c => c.OrganizationId == organizationId && c.Id == id && !c.IsDeleted)
                 ?? throw new KeyNotFoundException("Insurance claim not found.");
@@ -570,6 +588,9 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<InsuranceClaimDto> ApproveClaimAsync(int organizationId, int id, string actor, decimal? approvedAmount, ClaimsPrincipal? user = null)
         {
+            if (approvedAmount.HasValue)
+                LogisticsValidationHelper.ValidatePositive(approvedAmount.Value, "ApprovedAmount", 100000000m);
+
             var entity = await _context.LogisticsInsuranceClaims
                 .FirstOrDefaultAsync(c => c.OrganizationId == organizationId && c.Id == id && !c.IsDeleted)
                 ?? throw new KeyNotFoundException("Insurance claim not found.");
@@ -640,6 +661,7 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<SafetyViolationDto> CreateViolationAsync(int organizationId, string actor, SaveSafetyViolationDto dto, ClaimsPrincipal? user = null)
         {
+            ValidateViolationFields(dto);
             var code = await _sequenceService.GenerateNextCodeAsync(organizationId, "VIOL", actor, "VIOL-");
             var entity = new SafetyViolation
             {
@@ -673,6 +695,7 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<SafetyViolationDto> UpdateViolationAsync(int organizationId, int id, string actor, SaveSafetyViolationDto dto, ClaimsPrincipal? user = null)
         {
+            ValidateViolationFields(dto);
             var entity = await _context.LogisticsSafetyViolations
                 .FirstOrDefaultAsync(v => v.OrganizationId == organizationId && v.Id == id && !v.IsDeleted)
                 ?? throw new KeyNotFoundException("Safety violation not found.");
@@ -690,6 +713,16 @@ namespace EmployeeManagementSystem.Services.Logistics
 
             await _context.SaveChangesAsync();
             return (await GetViolationsAsync(organizationId)).First(v => v.Id == entity.Id);
+        }
+
+        private static void ValidateViolationFields(SaveSafetyViolationDto dto)
+        {
+            if (!dto.DriverProfileId.HasValue && !dto.VehicleId.HasValue)
+                throw new InvalidOperationException("At least a DriverProfileId or VehicleId is required.");
+            LogisticsValidationHelper.ValidateNonNegative(dto.PenaltyAmount, "PenaltyAmount", 100000000m);
+            LogisticsValidationHelper.ValidateIntRange(dto.DemeritPoints, "DemeritPoints", 0, 100);
+            if (string.IsNullOrWhiteSpace(dto.Description) || dto.Description.Trim().Length < 5)
+                throw new InvalidOperationException("Violation description must be at least 5 characters.");
         }
 
         public async Task<SafetyViolationDto> UpdateViolationStatusAsync(int organizationId, int id, string actor, string status, ClaimsPrincipal? user = null)

@@ -3,12 +3,17 @@ import { FaCheck, FaPlus } from "react-icons/fa";
 import EmptyState from "../../components/EmptyState";
 import { toastError, toastSuccess } from "../../components/common/Toast/toastService";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
+import LogisticsFieldError from "../components/LogisticsFieldError";
 import complianceService from "../services/complianceService";
+import { validateVehicleInspectionForm } from "../utils/logisticsValidation";
+import { getLogisticsErrorMessage } from "../services/logisticsHttp";
 
 function VehicleInspectionsTab({ items, vehicles, templates, perms, onReload }) {
   const [form, setForm] = useState({ vehicleId: "", templateId: "", overallStatus: "PASSED", blocksDispatch: false, notes: "" });
   const [checklistResults, setChecklistResults] = useState({});
+  const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [signoffBusyId, setSignoffBusyId] = useState(null);
 
   const selectedTemplateItems = useMemo(() => {
     const t = templates.find((x) => String(x.id) === String(form.templateId));
@@ -41,10 +46,16 @@ function VehicleInspectionsTab({ items, vehicles, templates, perms, onReload }) 
     setForm((prev) => ({ ...prev, templateId }));
   };
 
+  const updateField = (field, value) => {
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
   const handleToggleItem = (label, status) => {
     const updated = { ...checklistResults, [label]: status };
     setChecklistResults(updated);
     const anyFailed = Object.values(updated).some((v) => v === "FAIL");
+    setErrors((prev) => ({ ...prev, notes: undefined }));
     setForm((prev) => ({
       ...prev,
       overallStatus: anyFailed ? "FAILED" : "PASSED",
@@ -54,10 +65,16 @@ function VehicleInspectionsTab({ items, vehicles, templates, perms, onReload }) 
 
   const handleCreate = async (e) => {
     e.preventDefault();
-    if (!form.vehicleId) {
-      toastError("Select a vehicle.");
+    const validation = validateVehicleInspectionForm({
+      ...form,
+      checklistResults,
+    });
+    if (!validation.isValid) {
+      setErrors(validation.errors);
+      toastError(validation.firstError);
       return;
     }
+    setErrors({});
     setSaving(true);
     try {
       await complianceService.createInspection({
@@ -66,16 +83,29 @@ function VehicleInspectionsTab({ items, vehicles, templates, perms, onReload }) 
         overallStatus: form.overallStatus,
         blocksDispatch: form.overallStatus === "FAILED" ? form.blocksDispatch : false,
         checklistResultsJson: Object.keys(checklistResults).length ? JSON.stringify(checklistResults) : null,
-        notes: form.notes,
+        notes: form.notes.trim(),
       });
       toastSuccess("Vehicle inspection recorded.");
       setForm({ vehicleId: "", templateId: "", overallStatus: "PASSED", blocksDispatch: false, notes: "" });
       setChecklistResults({});
       await onReload();
     } catch (err) {
-      toastError(err?.response?.data?.message || "Failed to record inspection.");
+      toastError(getLogisticsErrorMessage(err, "Failed to record inspection."));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSignoff = async (inspectionId) => {
+    setSignoffBusyId(inspectionId);
+    try {
+      await complianceService.signoffInspection(inspectionId, "Admin sign-off");
+      toastSuccess("Dispatch block signed off.");
+      await onReload();
+    } catch (err) {
+      toastError(getLogisticsErrorMessage(err, "Failed to sign off inspection."));
+    } finally {
+      setSignoffBusyId(null);
     }
   };
 
@@ -84,14 +114,15 @@ function VehicleInspectionsTab({ items, vehicles, templates, perms, onReload }) 
       <div className="logistics-card-header"><h2 className="logistics-card-title">Vehicle Inspections</h2></div>
 
       {perms.canAdd && (
-        <form onSubmit={handleCreate} style={{ marginBottom: "16px", padding: "14px", background: "var(--bg-subtle, #f8fafc)", borderRadius: "10px" }}>
+        <form noValidate onSubmit={handleCreate} style={{ marginBottom: "16px", padding: "14px", background: "var(--bg-subtle, #f8fafc)", borderRadius: "10px" }}>
           <div className="logistics-grid-3">
             <div className="logistics-field">
               <label>Vehicle *</label>
-              <select required className="logistics-select" value={form.vehicleId} onChange={(e) => setForm({ ...form, vehicleId: e.target.value })}>
+              <select required className="logistics-select" aria-invalid={Boolean(errors.vehicleId)} value={form.vehicleId} onChange={(e) => updateField("vehicleId", e.target.value)}>
                 <option value="">-- Select Vehicle --</option>
                 {vehicles.map((v) => <option key={v.id} value={v.id}>{v.registrationNumber} ({v.currentStatus})</option>)}
               </select>
+              <LogisticsFieldError message={errors.vehicleId} />
             </div>
             <div className="logistics-field">
               <label>Checklist Template (Optional)</label>
@@ -125,8 +156,8 @@ function VehicleInspectionsTab({ items, vehicles, templates, perms, onReload }) 
           )}
 
           <div className="logistics-grid-3" style={{ marginTop: "12px", alignItems: "end" }}>
-            <div className="logistics-field"><label>Notes</label><input className="logistics-input" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
-            <label className="logistics-checkbox-row"><input type="checkbox" disabled={form.overallStatus !== "FAILED"} checked={form.blocksDispatch} onChange={(e) => setForm({ ...form, blocksDispatch: e.target.checked })} /> Blocks Dispatch (on FAILED)</label>
+            <div className="logistics-field"><label>Notes{form.overallStatus === "FAILED" ? " *" : ""}</label><input maxLength={1000} className="logistics-input" aria-invalid={Boolean(errors.notes)} value={form.notes} onChange={(e) => updateField("notes", e.target.value)} /><LogisticsFieldError message={errors.notes} /></div>
+            <label className="logistics-checkbox-row"><input type="checkbox" disabled={form.overallStatus !== "FAILED"} checked={form.blocksDispatch} onChange={(e) => updateField("blocksDispatch", e.target.checked)} /> Blocks Dispatch (on FAILED)</label>
             <button type="submit" className="logistics-btn logistics-btn-primary" disabled={saving}><FaPlus /> {saving ? "Recording..." : "Record Inspection"}</button>
           </div>
         </form>
@@ -152,13 +183,10 @@ function VehicleInspectionsTab({ items, vehicles, templates, perms, onReload }) 
                       <button
                         type="button"
                         className="logistics-btn logistics-btn-sm logistics-btn-success"
-                        onClick={async () => {
-                          await complianceService.signoffInspection(i.id, "Admin sign-off");
-                          toastSuccess("Dispatch block signed off.");
-                          await onReload();
-                        }}
+                        disabled={signoffBusyId === i.id}
+                        onClick={() => handleSignoff(i.id)}
                       >
-                        <FaCheck /> Admin Sign-Off
+                        <FaCheck /> {signoffBusyId === i.id ? "Signing..." : "Admin Sign-Off"}
                       </button>
                     ) : (
                       i.signoffBy ? `Signed by ${i.signoffBy}` : "—"

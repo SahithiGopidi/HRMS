@@ -5,8 +5,11 @@ import { toastError, toastSuccess } from "../../components/common/Toast/toastSer
 import ConfirmActionModal from "../components/ConfirmActionModal";
 import LogisticsModal from "../components/LogisticsModal";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
+import LogisticsFieldError from "../components/LogisticsFieldError";
 import logisticsMastersService from "../services/logisticsMastersService";
 import CustomerAddressesModal from "./CustomerAddressesModal";
+import { validateCustomerForm } from "../utils/logisticsValidation";
+import { getLogisticsErrorMessage } from "../services/logisticsHttp";
 
 const EMPTY_CUST = {
   customerCode: "",
@@ -28,6 +31,7 @@ function CustomersTab({ items, perms, onReload }) {
   const [custModal, setCustModal] = useState(false);
   const [editingCust, setEditingCust] = useState(null);
   const [custForm, setCustForm] = useState(EMPTY_CUST);
+  const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [addressCustomerId, setAddressCustomerId] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -47,22 +51,33 @@ function CustomersTab({ items, perms, onReload }) {
 
   const openCustModal = (cust = null) => {
     setEditingCust(cust);
+    setErrors({});
     setCustForm(cust ? { ...EMPTY_CUST, ...cust } : EMPTY_CUST);
     setCustModal(true);
   };
 
+  const updateField = (field, value) => {
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setCustForm((prev) => ({ ...prev, [field]: value }));
+  };
+
   const handleSaveCust = async (e) => {
     e.preventDefault();
-    if (!custForm.customerName.trim()) {
-      toastError("Customer name is required.");
+    const validation = validateCustomerForm(custForm);
+    if (!validation.isValid) {
+      setErrors(validation.errors);
+      toastError(validation.firstError);
       return;
     }
+    setErrors({});
     setSaving(true);
     try {
       const payload = {
         ...custForm,
+        customerCode: custForm.customerCode ? custForm.customerCode.trim().toUpperCase() : "",
+        customerName: custForm.customerName.trim(),
         creditLimit: Number(custForm.creditLimit || 0),
-        paymentTermsDays: Number(custForm.paymentTermsDays || 30),
+        paymentTermsDays: Number(custForm.paymentTermsDays ?? 30),
       };
       if (editingCust) {
         await logisticsMastersService.updateCustomer(editingCust.id, payload);
@@ -74,7 +89,7 @@ function CustomersTab({ items, perms, onReload }) {
       setCustModal(false);
       await onReload();
     } catch (err) {
-      toastError(err?.response?.data?.message || "Failed to save customer.");
+      toastError(getLogisticsErrorMessage(err, "Failed to save customer."));
     } finally {
       setSaving(false);
     }
@@ -164,24 +179,25 @@ function CustomersTab({ items, perms, onReload }) {
 
       <LogisticsModal open={custModal} busy={saving} onClose={() => setCustModal(false)}>
         {({ requestClose }) => (
-          <form onSubmit={handleSaveCust}>
+          <form noValidate onSubmit={handleSaveCust}>
             <div className="logistics-modal-header">
               <h3 className="logistics-card-title">{editingCust ? "Edit Customer" : "Add Customer"}</h3>
               <button type="button" className="logistics-btn logistics-btn-sm" onClick={requestClose} disabled={saving}>Close</button>
             </div>
             <div className="logistics-modal-body">
               <div className="logistics-grid-2">
-                <div className="logistics-field"><label>Customer Code (blank = auto CUST)</label><input className="logistics-input" value={custForm.customerCode || ""} onChange={(e) => setCustForm({ ...custForm, customerCode: e.target.value })} /></div>
-                <div className="logistics-field"><label>Customer Name *</label><input required className="logistics-input" value={custForm.customerName} onChange={(e) => setCustForm({ ...custForm, customerName: e.target.value })} /></div>
-                <div className="logistics-field"><label>Customer Type</label><select className="logistics-select" value={custForm.customerType} onChange={(e) => setCustForm({ ...custForm, customerType: e.target.value })}><option value="CORPORATE">CORPORATE</option><option value="BROKER">BROKER</option><option value="RETAIL">RETAIL</option></select></div>
-                <div className="logistics-field"><label>Contact Person</label><input className="logistics-input" value={custForm.contactPerson || ""} onChange={(e) => setCustForm({ ...custForm, contactPerson: e.target.value })} /></div>
-                <div className="logistics-field"><label>Phone</label><input className="logistics-input" value={custForm.phone || ""} onChange={(e) => setCustForm({ ...custForm, phone: e.target.value })} /></div>
-                <div className="logistics-field"><label>Email</label><input type="email" className="logistics-input" value={custForm.email || ""} onChange={(e) => setCustForm({ ...custForm, email: e.target.value })} /></div>
-                <div className="logistics-field"><label>Tax / GST #</label><input className="logistics-input" value={custForm.taxNumber || ""} onChange={(e) => setCustForm({ ...custForm, taxNumber: e.target.value })} /></div>
-                <div className="logistics-field" style={{ justifyContent: "flex-end" }}><label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(custForm.isActive)} onChange={(e) => setCustForm({ ...custForm, isActive: e.target.checked })} /> Active</label></div>
-                <div className="logistics-field"><label>Payment Terms (Days)</label><input type="number" className="logistics-input" value={custForm.paymentTermsDays} onChange={(e) => setCustForm({ ...custForm, paymentTermsDays: e.target.value })} /></div>
+                <div className="logistics-field"><label>Customer Code (blank = auto CUST)</label><input maxLength={64} className="logistics-input" aria-invalid={Boolean(errors.customerCode)} value={custForm.customerCode || ""} onChange={(e) => updateField("customerCode", e.target.value)} /><LogisticsFieldError message={errors.customerCode} /></div>
+                <div className="logistics-field"><label>Customer Name *</label><input required maxLength={200} className="logistics-input" aria-invalid={Boolean(errors.customerName)} value={custForm.customerName} onChange={(e) => updateField("customerName", e.target.value)} /><LogisticsFieldError message={errors.customerName} /></div>
+                <div className="logistics-field"><label>Customer Type</label><select className="logistics-select" aria-invalid={Boolean(errors.customerType)} value={custForm.customerType} onChange={(e) => updateField("customerType", e.target.value)}><option value="CORPORATE">CORPORATE</option><option value="BROKER">BROKER</option><option value="RETAIL">RETAIL</option></select><LogisticsFieldError message={errors.customerType} /></div>
+                <div className="logistics-field"><label>Contact Person</label><input maxLength={150} className="logistics-input" value={custForm.contactPerson || ""} onChange={(e) => updateField("contactPerson", e.target.value)} /></div>
+                <div className="logistics-field"><label>Phone</label><input type="tel" maxLength={20} className="logistics-input" aria-invalid={Boolean(errors.phone)} value={custForm.phone || ""} onChange={(e) => updateField("phone", e.target.value)} /><LogisticsFieldError message={errors.phone} /></div>
+                <div className="logistics-field"><label>Email</label><input type="email" maxLength={150} className="logistics-input" aria-invalid={Boolean(errors.email)} value={custForm.email || ""} onChange={(e) => updateField("email", e.target.value)} /><LogisticsFieldError message={errors.email} /></div>
+                <div className="logistics-field"><label>Tax / GST #</label><input maxLength={30} className="logistics-input" aria-invalid={Boolean(errors.taxNumber)} value={custForm.taxNumber || ""} onChange={(e) => updateField("taxNumber", e.target.value)} /><LogisticsFieldError message={errors.taxNumber} /></div>
+                <div className="logistics-field"><label>Credit Limit</label><input type="number" min={0} step="0.01" className="logistics-input" aria-invalid={Boolean(errors.creditLimit)} value={custForm.creditLimit ?? 0} onChange={(e) => updateField("creditLimit", e.target.value)} /><LogisticsFieldError message={errors.creditLimit} /></div>
+                <div className="logistics-field"><label>Payment Terms (Days)</label><input type="number" min={0} max={3650} className="logistics-input" aria-invalid={Boolean(errors.paymentTermsDays)} value={custForm.paymentTermsDays} onChange={(e) => updateField("paymentTermsDays", e.target.value)} /><LogisticsFieldError message={errors.paymentTermsDays} /></div>
+                <div className="logistics-field" style={{ justifyContent: "flex-end" }}><label className="logistics-checkbox-row"><input type="checkbox" checked={Boolean(custForm.isActive)} onChange={(e) => updateField("isActive", e.target.checked)} /> Active</label></div>
               </div>
-              <div className="logistics-field" style={{ marginTop: "12px" }}><label>Billing Address</label><textarea rows={2} className="logistics-textarea" value={custForm.billingAddress || ""} onChange={(e) => setCustForm({ ...custForm, billingAddress: e.target.value })} /></div>
+              <div className="logistics-field" style={{ marginTop: "12px" }}><label>Billing Address</label><textarea rows={2} maxLength={500} className="logistics-textarea" value={custForm.billingAddress || ""} onChange={(e) => updateField("billingAddress", e.target.value)} /></div>
             </div>
             <div className="logistics-modal-footer">
               <button type="button" className="logistics-btn" onClick={() => setCustModal(false)} disabled={saving}>Cancel</button>

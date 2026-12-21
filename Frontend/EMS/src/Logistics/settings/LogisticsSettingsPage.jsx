@@ -8,6 +8,8 @@ import useLogisticsPermissions from "../hooks/useLogisticsPermissions";
 import logisticsSettingsService from "../services/logisticsSettingsService";
 import GeneralSettingsTab from "./GeneralSettingsTab";
 import NumberSequencesTab from "./NumberSequencesTab";
+import { validateLogisticsSettingsForm } from "../utils/logisticsValidation";
+import { getLogisticsErrorMessage } from "../services/logisticsHttp";
 
 const DEFAULT_SETTINGS = {
   blockDispatchOnExpiredVehicleDoc: true,
@@ -34,6 +36,7 @@ function LogisticsSettingsPage() {
   const [sequences, setSequences] = useState([]);
   const [loading, setLoading] = useState(true);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsErrors, setSettingsErrors] = useState({});
 
   const loadData = async () => {
     setLoading(true);
@@ -45,7 +48,7 @@ function LogisticsSettingsPage() {
       setSettings({ ...DEFAULT_SETTINGS, ...(settingsData || {}) });
       setSequences(Array.isArray(seqData) ? seqData : []);
     } catch (error) {
-      toastError(error?.response?.data?.message || "Failed to load Logistics settings.");
+      toastError(getLogisticsErrorMessage(error, "Failed to load Logistics settings."));
     } finally {
       setLoading(false);
     }
@@ -57,13 +60,28 @@ function LogisticsSettingsPage() {
 
   const handleSaveSettings = async (e) => {
     e.preventDefault();
+    const validation = validateLogisticsSettingsForm(settings);
+    if (!validation.isValid) {
+      setSettingsErrors(validation.errors);
+      toastError(validation.firstError);
+      return;
+    }
+    setSettingsErrors({});
     setSavingSettings(true);
     try {
-      const updated = await logisticsSettingsService.updateSettings(settings);
+      const payload = {
+        ...settings,
+        defaultCurrency: String(settings.defaultCurrency || "").trim().toUpperCase(),
+        licenseExpiryAlertDays: Number(settings.licenseExpiryAlertDays),
+        documentExpiryAlertDays: Number(settings.documentExpiryAlertDays),
+        maintenanceAlertDays: Number(settings.maintenanceAlertDays),
+        defaultGeofenceRadiusMeters: Number(settings.defaultGeofenceRadiusMeters),
+      };
+      const updated = await logisticsSettingsService.updateSettings(payload);
       setSettings({ ...DEFAULT_SETTINGS, ...updated });
       toastSuccess("Logistics settings updated.");
     } catch (error) {
-      toastError(error?.response?.data?.message || "Failed to update Logistics settings.");
+      toastError(getLogisticsErrorMessage(error, "Failed to update Logistics settings."));
     } finally {
       setSavingSettings(false);
     }
@@ -89,6 +107,8 @@ function LogisticsSettingsPage() {
         <GeneralSettingsTab
           settings={settings}
           setSettings={setSettings}
+          errors={settingsErrors}
+          clearError={(field) => setSettingsErrors((prev) => ({ ...prev, [field]: undefined }))}
           canEdit={perms.canEdit}
           saving={savingSettings}
           onSubmit={handleSaveSettings}

@@ -2,7 +2,10 @@ import React, { useState } from "react";
 import EmptyState from "../../components/EmptyState";
 import { toastError, toastSuccess } from "../../components/common/Toast/toastService";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
+import LogisticsFieldError from "../components/LogisticsFieldError";
 import driverService from "../services/driverService";
+import { validateDriverDutyForm } from "../utils/logisticsValidation";
+import { getLogisticsErrorMessage } from "../services/logisticsHttp";
 
 function formatDuration(totalMinutes) {
   if (totalMinutes == null) return "—";
@@ -13,21 +16,30 @@ function formatDuration(totalMinutes) {
 
 function DriverDutyLogsTab({ driverProfileId, dutyLogs, vehicles, perms, onReload }) {
   const [form, setForm] = useState({ vehicleId: "", shiftType: "DRIVE", notes: "" });
+  const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
   const handleStart = async (e) => {
     e.preventDefault();
+    const validation = validateDriverDutyForm(form);
+    if (!validation.isValid) {
+      setErrors(validation.errors);
+      toastError(validation.firstError);
+      return;
+    }
+    setErrors({});
     setSaving(true);
     try {
       await driverService.startDuty(driverProfileId, {
         vehicleId: form.vehicleId === "" ? null : Number(form.vehicleId),
         shiftType: form.shiftType,
-        notes: form.notes,
+        notes: form.notes.trim(),
       });
       toastSuccess("Duty log started.");
+      setForm({ vehicleId: "", shiftType: "DRIVE", notes: "" });
       await onReload();
     } catch (err) {
-      toastError(err?.response?.data?.message || "Failed to start duty.");
+      toastError(getLogisticsErrorMessage(err, "Failed to start duty."));
     } finally {
       setSaving(false);
     }
@@ -36,7 +48,7 @@ function DriverDutyLogsTab({ driverProfileId, dutyLogs, vehicles, perms, onReloa
   return (
     <div>
       {perms.canAdd && (
-        <form onSubmit={handleStart} className="logistics-grid-4" style={{ marginBottom: "16px", padding: "12px", background: "var(--bg-subtle, #f8fafc)", borderRadius: "10px", alignItems: "end" }}>
+        <form noValidate onSubmit={handleStart} className="logistics-grid-4" style={{ marginBottom: "16px", padding: "12px", background: "var(--bg-subtle, #f8fafc)", borderRadius: "10px", alignItems: "end" }}>
           <div className="logistics-field">
             <label>Vehicle (Optional)</label>
             <select className="logistics-select" value={form.vehicleId} onChange={(e) => setForm({ ...form, vehicleId: e.target.value })}>
@@ -46,14 +58,15 @@ function DriverDutyLogsTab({ driverProfileId, dutyLogs, vehicles, perms, onReloa
           </div>
           <div className="logistics-field">
             <label>Duty Activity</label>
-            <select className="logistics-select" value={form.shiftType} onChange={(e) => setForm({ ...form, shiftType: e.target.value })}>
+            <select className="logistics-select" aria-invalid={Boolean(errors.shiftType)} value={form.shiftType} onChange={(e) => { setErrors((p) => ({ ...p, shiftType: undefined })); setForm({ ...form, shiftType: e.target.value }); }}>
               <option value="DRIVE">DRIVE</option>
               <option value="REST">REST</option>
               <option value="STANDBY">STANDBY</option>
               <option value="LOADING">LOADING</option>
             </select>
+            <LogisticsFieldError message={errors.shiftType} />
           </div>
-          <div className="logistics-field"><label>Notes</label><input className="logistics-input" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
+          <div className="logistics-field"><label>Notes</label><input maxLength={500} className="logistics-input" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
           <button type="submit" className="logistics-btn logistics-btn-primary logistics-btn-sm" disabled={saving}>{saving ? "Starting..." : "Start Duty"}</button>
         </form>
       )}

@@ -85,6 +85,7 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<LocationDto> CreateLocationAsync(int organizationId, string actor, SaveLocationDto dto, ClaimsPrincipal? user = null)
         {
+            ValidateLocationFields(dto);
             var branchName = await ValidateBranchAsync(organizationId, dto.BranchId);
 
             var code = string.IsNullOrWhiteSpace(dto.LocationCode)
@@ -130,6 +131,7 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         public async Task<LocationDto> UpdateLocationAsync(int organizationId, int id, string actor, SaveLocationDto dto, ClaimsPrincipal? user = null)
         {
+            ValidateLocationFields(dto);
             var entity = await _context.LogisticsLocations
                 .FirstOrDefaultAsync(l => l.OrganizationId == organizationId && l.Id == id && !l.IsDeleted)
                 ?? throw new KeyNotFoundException("Location not found.");
@@ -361,6 +363,14 @@ namespace EmployeeManagementSystem.Services.Logistics
                 $"Deleted route {entity.RouteCode}", new { entity.Id, entity.RouteCode, entity.RouteName }, user: user);
         }
 
+        private static void ValidateLocationFields(SaveLocationDto dto)
+        {
+            LogisticsValidationHelper.ValidateCode(dto.LocationCode, "LocationCode", required: false);
+            LogisticsValidationHelper.ValidateIntRange(dto.GeofenceRadiusMeters, "GeofenceRadiusMeters", 10, 100000);
+            LogisticsValidationHelper.ValidatePhone(dto.ContactPhone, "ContactPhone");
+            LogisticsValidationHelper.ValidateLatLngPair(dto.Latitude, dto.Longitude, required: false);
+        }
+
         private async Task<string?> ValidateBranchAsync(int organizationId, int? branchId)
         {
             if (!branchId.HasValue || branchId.Value <= 0) return null;
@@ -377,6 +387,10 @@ namespace EmployeeManagementSystem.Services.Logistics
 
         private async Task<Dictionary<int, LogisticsLocation>> ValidateRouteAndStopsAsync(int organizationId, SaveRouteDto dto)
         {
+            LogisticsValidationHelper.ValidateCode(dto.RouteCode, "RouteCode", required: false);
+            LogisticsValidationHelper.ValidateNonNegative(dto.TotalDistanceKm, "TotalDistanceKm", 100000m);
+            LogisticsValidationHelper.ValidateIntRange(dto.EstimatedDurationMinutes, "EstimatedDurationMinutes", 0, 1000000);
+
             if (dto.OriginLocationId == dto.DestinationLocationId)
                 throw new InvalidOperationException("Origin and Destination locations must be different.");
 
@@ -386,6 +400,11 @@ namespace EmployeeManagementSystem.Services.Logistics
                 var seenOrders = new HashSet<int>();
                 foreach (var stop in dto.Stops)
                 {
+                    if (stop.StopOrder < 1)
+                        throw new InvalidOperationException("StopOrder must be at least 1.");
+                    LogisticsValidationHelper.ValidateNonNegative(stop.DistanceFromPreviousKm, "DistanceFromPreviousKm", 100000m);
+                    LogisticsValidationHelper.ValidateIntRange(stop.EstimatedMinutesFromPrevious, "EstimatedMinutesFromPrevious", 0, 100000);
+                    LogisticsValidationHelper.ValidateIntRange(stop.DwellMinutes, "DwellMinutes", 0, 100000);
                     if (!seenOrders.Add(stop.StopOrder))
                         throw new InvalidOperationException($"Duplicate StopOrder '{stop.StopOrder}' is not allowed on a route.");
                     requiredIds.Add(stop.LocationId);

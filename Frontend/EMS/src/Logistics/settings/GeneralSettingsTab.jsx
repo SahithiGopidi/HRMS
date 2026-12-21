@@ -1,9 +1,15 @@
 import React from "react";
 import { FaSave } from "react-icons/fa";
+import LogisticsFieldError from "../components/LogisticsFieldError";
 
-function GeneralSettingsTab({ settings, setSettings, canEdit, saving, onSubmit }) {
+function GeneralSettingsTab({ settings, setSettings, errors = {}, clearError, canEdit, saving, onSubmit }) {
+  const updateField = (field, value) => {
+    clearError?.(field);
+    setSettings({ ...settings, [field]: value });
+  };
+
   return (
-    <form onSubmit={onSubmit} className="logistics-card">
+    <form noValidate onSubmit={onSubmit} className="logistics-card">
       <div className="logistics-card-header">
         <h2 className="logistics-card-title">General & Compliance Rules</h2>
         {canEdit && (
@@ -81,102 +87,121 @@ function GeneralSettingsTab({ settings, setSettings, canEdit, saving, onSubmit }
 
       <div className="logistics-grid-3" style={{ marginBottom: "16px" }}>
         <div className="logistics-field">
-          <label>License Expiry Alert Days</label>
+          <label>License Expiry Alert Days *</label>
           <input
             type="number"
             min={1}
             max={365}
             required
             className="logistics-input"
+            aria-invalid={Boolean(errors.licenseExpiryAlertDays)}
             value={settings.licenseExpiryAlertDays}
             disabled={!canEdit}
-            onChange={(e) => setSettings({ ...settings, licenseExpiryAlertDays: Number(e.target.value) })}
+            onChange={(e) => updateField("licenseExpiryAlertDays", e.target.value)}
           />
+          <LogisticsFieldError message={errors.licenseExpiryAlertDays} />
         </div>
         <div className="logistics-field">
-          <label>Document Expiry Alert Days</label>
+          <label>Document Expiry Alert Days *</label>
           <input
             type="number"
             min={1}
             max={365}
             required
             className="logistics-input"
+            aria-invalid={Boolean(errors.documentExpiryAlertDays)}
             value={settings.documentExpiryAlertDays}
             disabled={!canEdit}
-            onChange={(e) => setSettings({ ...settings, documentExpiryAlertDays: Number(e.target.value) })}
+            onChange={(e) => updateField("documentExpiryAlertDays", e.target.value)}
           />
+          <LogisticsFieldError message={errors.documentExpiryAlertDays} />
         </div>
         <div className="logistics-field">
-          <label>Maintenance Alert Days</label>
+          <label>Maintenance Alert Days *</label>
           <input
             type="number"
             min={1}
             max={365}
             required
             className="logistics-input"
+            aria-invalid={Boolean(errors.maintenanceAlertDays)}
             value={settings.maintenanceAlertDays}
             disabled={!canEdit}
-            onChange={(e) => setSettings({ ...settings, maintenanceAlertDays: Number(e.target.value) })}
+            onChange={(e) => updateField("maintenanceAlertDays", e.target.value)}
           />
+          <LogisticsFieldError message={errors.maintenanceAlertDays} />
         </div>
       </div>
 
       <div className="logistics-grid-4">
         <div className="logistics-field">
-          <label>Default Currency</label>
+          <label>Default Currency (ISO) *</label>
           <input
             required
+            maxLength={3}
+            placeholder="e.g. INR"
             className="logistics-input"
+            aria-invalid={Boolean(errors.defaultCurrency)}
             value={settings.defaultCurrency}
             disabled={!canEdit}
-            onChange={(e) => setSettings({ ...settings, defaultCurrency: e.target.value })}
+            onChange={(e) => updateField("defaultCurrency", e.target.value.toUpperCase())}
           />
+          <LogisticsFieldError message={errors.defaultCurrency} />
         </div>
         <div className="logistics-field">
           <label>Distance Unit</label>
           <select
             className="logistics-select"
+            aria-invalid={Boolean(errors.defaultDistanceUnit)}
             value={settings.defaultDistanceUnit}
             disabled={!canEdit}
-            onChange={(e) => setSettings({ ...settings, defaultDistanceUnit: e.target.value })}
+            onChange={(e) => updateField("defaultDistanceUnit", e.target.value)}
           >
             <option value="KM">KM</option>
             <option value="MI">MI</option>
           </select>
+          <LogisticsFieldError message={errors.defaultDistanceUnit} />
         </div>
         <div className="logistics-field">
           <label>Weight / Volume Units</label>
           <div style={{ display: "flex", gap: "6px" }}>
             <select
               className="logistics-select"
+              aria-invalid={Boolean(errors.defaultWeightUnit)}
               value={settings.defaultWeightUnit}
               disabled={!canEdit}
-              onChange={(e) => setSettings({ ...settings, defaultWeightUnit: e.target.value })}
+              onChange={(e) => updateField("defaultWeightUnit", e.target.value)}
             >
               <option value="KG">KG</option>
               <option value="TON">TON</option>
             </select>
             <select
               className="logistics-select"
+              aria-invalid={Boolean(errors.defaultVolumeUnit)}
               value={settings.defaultVolumeUnit || "CBM"}
               disabled={!canEdit}
-              onChange={(e) => setSettings({ ...settings, defaultVolumeUnit: e.target.value })}
+              onChange={(e) => updateField("defaultVolumeUnit", e.target.value)}
             >
               <option value="CBM">CBM</option>
               <option value="CFT">CFT</option>
             </select>
           </div>
+          <LogisticsFieldError message={errors.defaultWeightUnit || errors.defaultVolumeUnit} />
         </div>
         <div className="logistics-field">
-          <label>Default Geofence Radius (Meters)</label>
+          <label>Default Geofence Radius (Meters) *</label>
           <input
             type="number"
             min={10}
+            max={100000}
+            required
             className="logistics-input"
+            aria-invalid={Boolean(errors.defaultGeofenceRadiusMeters)}
             value={settings.defaultGeofenceRadiusMeters}
             disabled={!canEdit}
-            onChange={(e) => setSettings({ ...settings, defaultGeofenceRadiusMeters: Number(e.target.value) })}
+            onChange={(e) => updateField("defaultGeofenceRadiusMeters", e.target.value)}
           />
+          <LogisticsFieldError message={errors.defaultGeofenceRadiusMeters} />
         </div>
       </div>
     </form>

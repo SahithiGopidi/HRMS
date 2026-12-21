@@ -5,7 +5,10 @@ import { toastError, toastSuccess } from "../../components/common/Toast/toastSer
 import ConfirmActionModal from "../components/ConfirmActionModal";
 import LogisticsModal from "../components/LogisticsModal";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
+import LogisticsFieldError from "../components/LogisticsFieldError";
 import complianceService from "../services/complianceService";
+import { validateInspectionTemplateForm } from "../utils/logisticsValidation";
+import { getLogisticsErrorMessage } from "../services/logisticsHttp";
 
 const EMPTY_TMPL = {
   templateCode: "",
@@ -21,11 +24,13 @@ function InspectionTemplatesTab({ items, vehicleTypes, perms, onReload }) {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_TMPL);
   const [newItemText, setNewItemText] = useState("");
+  const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const openModal = (row = null) => {
     setEditing(row);
+    setErrors({});
     let parsedItems = EMPTY_TMPL.items;
     if (row?.checklistItemsJson) {
       try {
@@ -43,19 +48,30 @@ function InspectionTemplatesTab({ items, vehicleTypes, perms, onReload }) {
     setModalOpen(true);
   };
 
+  const updateField = (field, value) => {
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!form.templateCode.trim() || !form.templateName.trim()) {
-      toastError("Template code and name are required.");
+    const validation = validateInspectionTemplateForm({
+      ...form,
+      items: (form.items || []).map((item) => (typeof item === "string" ? { label: item } : item)),
+    });
+    if (!validation.isValid) {
+      setErrors(validation.errors);
+      toastError(validation.firstError);
       return;
     }
+    setErrors({});
     setSaving(true);
     try {
       const payload = {
         templateCode: form.templateCode.trim().toUpperCase(),
         templateName: form.templateName.trim(),
         inspectionType: form.inspectionType,
-        vehicleTypeId: form.vehicleTypeId === "" ? null : Number(form.vehicleId || form.vehicleTypeId),
+        vehicleTypeId: form.vehicleTypeId === "" ? null : Number(form.vehicleTypeId),
         checklistItemsJson: JSON.stringify(form.items || []),
         isActive: form.isActive,
       };
@@ -69,7 +85,7 @@ function InspectionTemplatesTab({ items, vehicleTypes, perms, onReload }) {
       setModalOpen(false);
       await onReload();
     } catch (err) {
-      toastError(err?.response?.data?.message || "Failed to save inspection template.");
+      toastError(getLogisticsErrorMessage(err, "Failed to save inspection template."));
     } finally {
       setSaving(false);
     }
@@ -119,27 +135,28 @@ function InspectionTemplatesTab({ items, vehicleTypes, perms, onReload }) {
 
       <LogisticsModal open={modalOpen} busy={saving} onClose={() => setModalOpen(false)}>
         {({ requestClose }) => (
-          <form onSubmit={handleSave}>
+          <form noValidate onSubmit={handleSave}>
             <div className="logistics-modal-header">
               <h3 className="logistics-card-title">{editing ? "Edit Inspection Template" : "New Inspection Template"}</h3>
               <button type="button" className="logistics-btn logistics-btn-sm" onClick={requestClose} disabled={saving}>Close</button>
             </div>
             <div className="logistics-modal-body">
               <div className="logistics-grid-2">
-                <div className="logistics-field"><label>Template Code *</label><input required className="logistics-input" value={form.templateCode} onChange={(e) => setForm({ ...form, templateCode: e.target.value })} /></div>
-                <div className="logistics-field"><label>Template Name *</label><input required className="logistics-input" value={form.templateName} onChange={(e) => setForm({ ...form, templateName: e.target.value })} /></div>
+                <div className="logistics-field"><label>Template Code *</label><input required maxLength={64} className="logistics-input" aria-invalid={Boolean(errors.templateCode)} value={form.templateCode} onChange={(e) => updateField("templateCode", e.target.value)} /><LogisticsFieldError message={errors.templateCode} /></div>
+                <div className="logistics-field"><label>Template Name *</label><input required maxLength={150} className="logistics-input" aria-invalid={Boolean(errors.templateName)} value={form.templateName} onChange={(e) => updateField("templateName", e.target.value)} /><LogisticsFieldError message={errors.templateName} /></div>
                 <div className="logistics-field">
                   <label>Frequency / Type</label>
-                  <select className="logistics-select" value={form.inspectionType} onChange={(e) => setForm({ ...form, inspectionType: e.target.value })}>
+                  <select className="logistics-select" aria-invalid={Boolean(errors.inspectionType)} value={form.inspectionType} onChange={(e) => updateField("inspectionType", e.target.value)}>
                     <option value="PRE_TRIP">PRE_TRIP</option>
                     <option value="POST_TRIP">POST_TRIP</option>
                     <option value="WEEKLY">WEEKLY</option>
                     <option value="MONTHLY">MONTHLY</option>
                   </select>
+                  <LogisticsFieldError message={errors.inspectionType} />
                 </div>
                 <div className="logistics-field">
                   <label>Vehicle Type (Optional)</label>
-                  <select className="logistics-select" value={form.vehicleTypeId} onChange={(e) => setForm({ ...form, vehicleTypeId: e.target.value })}>
+                  <select className="logistics-select" value={form.vehicleTypeId} onChange={(e) => updateField("vehicleTypeId", e.target.value)}>
                     <option value="">-- All Vehicle Types --</option>
                     {vehicleTypes.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
                   </select>
@@ -147,15 +164,21 @@ function InspectionTemplatesTab({ items, vehicleTypes, perms, onReload }) {
               </div>
 
               <div style={{ marginTop: "14px" }}>
-                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>Checklist Items Builder</label>
+                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>Checklist Items Builder *</label>
+                {errors.items && <div className="logistics-error-box" style={{ marginTop: "6px" }}>{errors.items}</div>}
                 <div style={{ display: "flex", gap: "8px", marginTop: "6px", marginBottom: "10px" }}>
-                  <input className="logistics-input" placeholder="Add checklist item..." value={newItemText} onChange={(e) => setNewItemText(e.target.value)} />
+                  <input maxLength={200} className="logistics-input" placeholder="Add checklist item..." value={newItemText} onChange={(e) => setNewItemText(e.target.value)} />
                   <button
                     type="button"
                     className="logistics-btn logistics-btn-sm"
                     onClick={() => {
-                      if (!newItemText.trim()) return;
-                      setForm((p) => ({ ...p, items: [...p.items, newItemText.trim()] }));
+                      const trimmed = newItemText.trim();
+                      if (!trimmed) {
+                        toastError("Enter a checklist item description before adding.");
+                        return;
+                      }
+                      setErrors((p) => ({ ...p, items: undefined }));
+                      setForm((p) => ({ ...p, items: [...p.items, trimmed] }));
                       setNewItemText("");
                     }}
                   >

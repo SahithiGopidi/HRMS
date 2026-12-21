@@ -3,7 +3,10 @@ import { FaCheck, FaDownload, FaTimes, FaTrash } from "react-icons/fa";
 import EmptyState from "../../components/EmptyState";
 import { toastError, toastSuccess } from "../../components/common/Toast/toastService";
 import LogisticsStatusBadge from "../components/LogisticsStatusBadge";
+import LogisticsFieldError from "../components/LogisticsFieldError";
 import fleetService from "../services/fleetService";
+import { validateVehicleDocumentForm } from "../utils/logisticsValidation";
+import { getLogisticsErrorMessage } from "../services/logisticsHttp";
 
 function getExpiryCountdown(expiryDate) {
   if (!expiryDate) return null;
@@ -15,15 +18,29 @@ function getExpiryCountdown(expiryDate) {
 
 function VehicleDocumentsTab({ vehicleId, documents, perms, onReload }) {
   const [docForm, setDocForm] = useState({ documentType: "RC", documentNumber: "", issueDate: "", expiryDate: "", isMandatory: true, file: null });
+  const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [busyActionId, setBusyActionId] = useState(null);
+
+  const updateDocField = (field, value) => {
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setDocForm((prev) => ({ ...prev, [field]: value }));
+  };
 
   const handleUpload = async (e) => {
     e.preventDefault();
+    const validation = validateVehicleDocumentForm(docForm);
+    if (!validation.isValid) {
+      setErrors(validation.errors);
+      toastError(validation.firstError);
+      return;
+    }
+    setErrors({});
     setSubmitting(true);
     try {
       const fd = new FormData();
       fd.append("documentType", docForm.documentType);
-      if (docForm.documentNumber) fd.append("documentNumber", docForm.documentNumber);
+      if (docForm.documentNumber) fd.append("documentNumber", docForm.documentNumber.trim());
       if (docForm.issueDate) fd.append("issueDate", docForm.issueDate);
       if (docForm.expiryDate) fd.append("expiryDate", docForm.expiryDate);
       fd.append("isMandatory", String(docForm.isMandatory));
@@ -33,9 +50,35 @@ function VehicleDocumentsTab({ vehicleId, documents, perms, onReload }) {
       setDocForm({ documentType: "RC", documentNumber: "", issueDate: "", expiryDate: "", isMandatory: true, file: null });
       await onReload();
     } catch (err) {
-      toastError(err?.response?.data?.message || "Failed to upload document.");
+      toastError(getLogisticsErrorMessage(err, "Failed to upload document."));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleVerify = async (docId, verificationStatus) => {
+    setBusyActionId(docId);
+    try {
+      await fleetService.verifyDocument(docId, { verificationStatus });
+      toastSuccess(verificationStatus === "VERIFIED" ? "Document verified." : "Document rejected.");
+      await onReload();
+    } catch (err) {
+      toastError(getLogisticsErrorMessage(err, "Failed to update document verification."));
+    } finally {
+      setBusyActionId(null);
+    }
+  };
+
+  const handleDelete = async (docId) => {
+    setBusyActionId(docId);
+    try {
+      await fleetService.deleteDocument(docId);
+      toastSuccess("Document deleted.");
+      await onReload();
+    } catch (err) {
+      toastError(getLogisticsErrorMessage(err, "Failed to delete document."));
+    } finally {
+      setBusyActionId(null);
     }
   };
 
@@ -56,10 +99,10 @@ function VehicleDocumentsTab({ vehicleId, documents, perms, onReload }) {
   return (
     <div>
       {perms.canAdd && (
-        <form onSubmit={handleUpload} className="logistics-grid-3" style={{ marginBottom: "16px", padding: "12px", background: "var(--bg-subtle, #f8fafc)", borderRadius: "10px" }}>
+        <form noValidate onSubmit={handleUpload} className="logistics-grid-3" style={{ marginBottom: "16px", padding: "12px", background: "var(--bg-subtle, #f8fafc)", borderRadius: "10px" }}>
           <div className="logistics-field">
             <label>Document Type</label>
-            <select className="logistics-select" value={docForm.documentType} onChange={(e) => setDocForm({ ...docForm, documentType: e.target.value })}>
+            <select className="logistics-select" aria-invalid={Boolean(errors.documentType)} value={docForm.documentType} onChange={(e) => updateDocField("documentType", e.target.value)}>
               <option value="RC">RC</option>
               <option value="INSURANCE">INSURANCE</option>
               <option value="FITNESS">FITNESS</option>
@@ -67,13 +110,14 @@ function VehicleDocumentsTab({ vehicleId, documents, perms, onReload }) {
               <option value="PUC">PUC</option>
               <option value="NATIONAL_PERMIT">NATIONAL_PERMIT</option>
             </select>
+            <LogisticsFieldError message={errors.documentType} />
           </div>
-          <div className="logistics-field"><label>Document Number</label><input className="logistics-input" value={docForm.documentNumber} onChange={(e) => setDocForm({ ...docForm, documentNumber: e.target.value })} /></div>
-          <div className="logistics-field"><label>Issue Date</label><input type="date" className="logistics-input" value={docForm.issueDate} onChange={(e) => setDocForm({ ...docForm, issueDate: e.target.value })} /></div>
-          <div className="logistics-field"><label>Expiry Date</label><input type="date" className="logistics-input" value={docForm.expiryDate} onChange={(e) => setDocForm({ ...docForm, expiryDate: e.target.value })} /></div>
-          <div className="logistics-field"><label>Attachment</label><input type="file" className="logistics-input" onChange={(e) => setDocForm({ ...docForm, file: e.target.files?.[0] || null })} /></div>
+          <div className="logistics-field"><label>Document Number</label><input maxLength={100} className="logistics-input" aria-invalid={Boolean(errors.documentNumber)} value={docForm.documentNumber} onChange={(e) => updateDocField("documentNumber", e.target.value)} /><LogisticsFieldError message={errors.documentNumber} /></div>
+          <div className="logistics-field"><label>Issue Date</label><input type="date" className="logistics-input" aria-invalid={Boolean(errors.issueDate)} value={docForm.issueDate} onChange={(e) => updateDocField("issueDate", e.target.value)} /><LogisticsFieldError message={errors.issueDate} /></div>
+          <div className="logistics-field"><label>Expiry Date</label><input type="date" className="logistics-input" aria-invalid={Boolean(errors.expiryDate)} value={docForm.expiryDate} onChange={(e) => updateDocField("expiryDate", e.target.value)} /><LogisticsFieldError message={errors.expiryDate} /></div>
+          <div className="logistics-field"><label>Attachment (PDF/JPG/PNG/WEBP, ≤10MB)</label><input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" className="logistics-input" aria-invalid={Boolean(errors.file)} onChange={(e) => updateDocField("file", e.target.files?.[0] || null)} /><LogisticsFieldError message={errors.file} /></div>
           <div className="logistics-field" style={{ justifyContent: "space-between" }}>
-            <label className="logistics-checkbox-row"><input type="checkbox" checked={docForm.isMandatory} onChange={(e) => setDocForm({ ...docForm, isMandatory: e.target.checked })} /> Mandatory</label>
+            <label className="logistics-checkbox-row"><input type="checkbox" checked={docForm.isMandatory} onChange={(e) => updateDocField("isMandatory", e.target.checked)} /> Mandatory</label>
             <button type="submit" className="logistics-btn logistics-btn-primary logistics-btn-sm" disabled={submitting}>
               {submitting ? "Uploading..." : "Upload Document"}
             </button>
@@ -105,13 +149,13 @@ function VehicleDocumentsTab({ vehicleId, documents, perms, onReload }) {
                           <button type="button" className="logistics-btn logistics-btn-sm" onClick={() => handleDownload(d)} title="Download"><FaDownload /></button>
                         )}
                         {perms.canApprove && d.verificationStatus !== "VERIFIED" && (
-                          <button type="button" className="logistics-btn logistics-btn-sm logistics-btn-success" onClick={async () => { await fleetService.verifyDocument(d.id, { verificationStatus: "VERIFIED" }); toastSuccess("Verified."); await onReload(); }}><FaCheck /></button>
+                          <button type="button" className="logistics-btn logistics-btn-sm logistics-btn-success" disabled={busyActionId === d.id} onClick={() => handleVerify(d.id, "VERIFIED")} title="Verify"><FaCheck /></button>
                         )}
                         {perms.canReject && d.verificationStatus !== "REJECTED" && (
-                          <button type="button" className="logistics-btn logistics-btn-sm logistics-btn-danger" onClick={async () => { await fleetService.verifyDocument(d.id, { verificationStatus: "REJECTED" }); toastSuccess("Rejected."); await onReload(); }}><FaTimes /></button>
+                          <button type="button" className="logistics-btn logistics-btn-sm logistics-btn-danger" disabled={busyActionId === d.id} onClick={() => handleVerify(d.id, "REJECTED")} title="Reject"><FaTimes /></button>
                         )}
                         {perms.canDelete && (
-                          <button type="button" className="logistics-btn logistics-btn-sm logistics-btn-danger" onClick={async () => { await fleetService.deleteDocument(d.id); toastSuccess("Deleted."); await onReload(); }}><FaTrash /></button>
+                          <button type="button" className="logistics-btn logistics-btn-sm logistics-btn-danger" disabled={busyActionId === d.id} onClick={() => handleDelete(d.id)} title="Delete"><FaTrash /></button>
                         )}
                       </div>
                     </td>
